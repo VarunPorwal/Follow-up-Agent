@@ -53,7 +53,7 @@ As shipped, email is pretend and a simple keyword reader stands in for the AI. W
 | Command | What it does |
 |---|---|
 | `make demo-reply N=8` | Sends sample reply 8 as the customer. That invoice must have been emailed first |
-| `make test` | 123 tests, no keys needed |
+| `make test` | 122 tests, no keys needed |
 | `make eval` | Measures the AI and writes `backend/evals/report.md`. About 170 Gemini calls |
 | `make crash` | Kills the backend without warning, then starts it again |
 | `make reset` | Deletes everything and reloads the 43 invoices |
@@ -149,7 +149,7 @@ Handled, and covered by `backend/tests/test_production.py`:
 
 | What happens | What the agent does |
 |---|---|
-| A colleague replies from another address | Holds it. One click on "Yes, this is them" reads the reply and accepts that address from then on |
+| Someone replies from an address we don't know | Doesn't act on it. Chasing pauses and a person decides |
 | Someone asks us to stop, or an address bounces | Pauses every invoice that emails that address, not just the one |
 | The customer asks a question | Puts it in front of a person. The playbook carries on |
 | The reply mentions lawyers, insolvency, a death or illness | The prompt sends it to a person, and chasing pauses |
@@ -173,7 +173,8 @@ Still needed before emailing real customers:
 5. **A check of the agent's spam folder.** It reads only the inbox. Add a Gmail filter that never sends mail for the agent's address to spam.
 6. **One email per customer.** A customer with three overdue invoices now gets three emails.
 7. **Named users, alerts and backups.** Actions are logged as "person", nobody is notified about new cases, and replies are kept for ever.
-8. **Invoice import.** Invoices load once from the CSV, in whole rupees only.
+8. **Colleagues.** A reply from a second address at the same company always goes to a person. Accepting such addresses is left for later.
+9. **Invoice import.** Invoices load once from the CSV, in whole rupees only.
 
 ## Five-minute demo
 

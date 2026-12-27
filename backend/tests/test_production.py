@@ -161,22 +161,6 @@ def test_a_failing_mail_server_is_tried_less_and_less_often(w, monkeypatch):
     assert waits[0] < waits[1] < waits[2] and sent_count("INV-101", w) == 0
 
 
-def test_a_colleague_can_be_accepted_and_is_then_read(w):
-    from fastapi.testclient import TestClient
-
-    from app.api import app
-    w.start("INV-101")
-    w.reply("INV-101", "We will pay tomorrow", from_email="priya@sharma.example")
-    case = w.case("INV-101")
-    assert w.codes("INV-101") == ["unknown_sender"]
-    r = TestClient(app).post(f"/api/cases/{case.id}/act", json=dict(action="trust_sender", version=case.version))
-    assert r.status_code == 200, r.text
-    w.tick()
-    assert w.status("INV-101") == "PROMISED" and not w.case("INV-101")
-    w.reply("INV-101", "Paid. UTR ICICR52026120998812.", from_email="priya@sharma.example")
-    assert w.status("INV-101") == "AWAITING_CONFIRMATION"
-
-
 def test_a_question_reaches_a_person_while_chasing_continues(w):
     w.start("INV-101")
     w.worker.ai = ScriptedAI(reading("OTHER", "which bank account", sub_type="other"))

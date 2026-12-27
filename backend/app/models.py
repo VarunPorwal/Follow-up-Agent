@@ -19,7 +19,6 @@ class Customer(Base):
     name: Mapped[str] = mapped_column(String(200))
     contact_name: Mapped[str] = mapped_column(String(200))
     email: Mapped[str] = mapped_column(String(320))
-    known_emails: Mapped[list] = mapped_column(JSONB, default=list, server_default=text("'[]'"))  # colleagues a person has confirmed
     invoices: Mapped[list["Invoice"]] = relationship(back_populates="customer", order_by="Invoice.invoice_no")
 
 

@@ -12,7 +12,7 @@ from .ai.prompt import PROMPT_VERSION, build_input
 from .clock import IST, real_now, sim_now, system
 from .config import get_settings
 from .db import tx
-from .engine import (CHOSEN, FINISHED, CHASING, INTENT_LABEL, ON_HOLD, WITH_PERSON, CheckedReading, active_promises, add_case,
+from .engine import (FINISHED, CHASING, INTENT_LABEL, ON_HOLD, WITH_PERSON, CheckedReading, active_promises, add_case,
                      apply_reading, hold_siblings, lock_invoice, log, transition)
 from .mail.match import Match, match
 from .mail.parse import clean, parse
@@ -38,6 +38,9 @@ def store_unreadable(raw: str, uid: str):
     with tx() as s:
         s.execute(insert(Message).values(mailbox_uid=uid, header_id=f"<unreadable.{digest}>", raw=clean(raw), from_email="unknown", subject="(unreadable email)",
                                          kind="unreadable", attachments=[], invoice_nos=[], received_real=real_now(), received_sim=sim_now(s), status="NEW").on_conflict_do_nothing())
+
+
+CHOSEN = "chosen by a person"
 
 
 class AIWait(Exception):
@@ -121,7 +124,7 @@ def process(message_id: int, ai=None) -> None:
             for inv in found.invoices:
                 hold(s, inv, "unknown_sender", f"This reply says it is from {msg.from_email}, but Gmail couldn't confirm that. It was not read or acted on." if mail.forged else
                      f"This reply came from {msg.from_email}, which is not this customer's address. It was not read or acted on.",
-                     "Unknown senders go to a person", msg, sender=None if mail.forged else msg.from_email)
+                     "Unknown senders go to a person", msg)
             msg.status, msg.outcome = "PROCESSED", "Unknown sender. Sent to a person."
             return
         if mail.kind == "auto":

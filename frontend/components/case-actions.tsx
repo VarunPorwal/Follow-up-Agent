@@ -8,7 +8,7 @@ import { typing, useToast } from "./actions";
 
 const DONE: Record<string, string> = {
   payment_received: "Payment recorded.", not_received: "Marked as not received.", resume: "Chasing resumes.", close: "Invoice closed.", set_promise: "Date agreed. Chasing waits.",
-  update_contact: "Contact updated.", retry: "Sending it again.", handled: "Marked as handled.", ignore: "Reply ignored.", trust_sender: "Address accepted. The agent is reading the reply now.", choose_invoice: "Linked. The agent is reading it now.",
+  update_contact: "Contact updated.", retry: "Sending it again.", handled: "Marked as handled.", ignore: "Reply ignored.", choose_invoice: "Linked. The agent is reading it now.",
 };
 
 /** Every choice states its exact effect before you take it. Choices that need more open in place. */

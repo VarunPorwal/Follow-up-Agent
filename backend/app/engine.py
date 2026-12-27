@@ -274,7 +274,6 @@ def _paid_words(r: CheckedReading) -> str:
 
 
 MAX_DATE_MOVES = 2
-CHOSEN = "chosen by a person"
 
 
 def hold_siblings(s: Session, inv: Invoice, code: str, text: str, msg: Message | None, **data):
@@ -457,30 +456,6 @@ def check_finished_playbooks(s: Session):
 
 # ---------------------------------------------------------------- what a person can do
 
-def stranger(case: Case) -> str | None:
-    """The unknown address on this case, if there is exactly one and it wasn't forged."""
-    found = {r["data"].get("sender") for r in case.reasons if r["code"] == "unknown_sender"}
-    return found.pop() if len(found) == 1 else None
-
-
-def trust_sender(s: Session, case: Case):
-    """A person confirms a colleague's address. Their replies go back in the queue, and every check still applies."""
-    inv, email = lock_invoice(s, case.invoice_id), stranger(case)
-    if "trust_sender" not in {a["id"] for a in actions_for(s, case)}:
-        raise RuleError("That action isn't available for this case.")
-    customer = s.get(Customer, inv.customer_id, with_for_update=True)
-    customer.known_emails = sorted({*customer.known_emails, email})
-    messages = [s.get(Message, r["message_id"]) for r in case.reasons]
-    resolve_case(s, case, "trust_sender")
-    text = f"{email} confirmed as someone at {customer.name}. Their reply is read now."
-    if active_promises(s, inv):
-        transition(s, inv, PROMISED, actor="person", type="person_action", reason=text, rule="Only a person can accept a new sender")
-    else:
-        resume(s, inv, text, rule="Only a person can accept a new sender")
-    for m in messages:
-        m.status, m.match_method, m.invoice_nos = "NEW", CHOSEN, [inv.invoice_no]
-
-
 def actions_for(s: Session, case: Case) -> list[dict]:
     """The buttons on a case, each with the exact effect it will have. The API refuses anything not listed here."""
     inv = case.invoice
@@ -511,9 +486,6 @@ def actions_for(s: Session, case: Case) -> list[dict]:
         return out + ([resume_("Dispute resolved")] if disputed else []) + [close]
     if st == DISPUTED:
         return [resume_("Resolved, resume chasing"), close, agree]
-    if st == ON_HOLD and codes == {"unknown_sender"} and (sender := stranger(case)):
-        return [dict(id="trust_sender", label="Yes, this is them", effect=f"The reply is read now, and {sender} is accepted for this customer from now on."),
-                resume_("Ignore it, resume chasing"), close]
     if st == ON_HOLD:
         if codes & {"delivery", "send_unknown"}:
             return [dict(id="retry", label="Send it again", effect="Starts a new round from the step that failed, sent right away."), contact, close]
