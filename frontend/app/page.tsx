@@ -34,21 +34,21 @@ export default function Dashboard() {
   if (!state || !cases || !invoices) return <p className="pt-10 text-mute">{error ? error.message : "Loading"}</p>;
   const running = state.counts.CHASING + state.counts.PROMISED, fresh = state.counts.NOT_STARTED === invoices.length;
   const tiles: [string, string, string?][] = [
-    ["Outstanding", rs(state.outstanding)], ["Needs your decision", String(cases.length), cases.length ? "text-alert" : undefined],
-    ["Being followed up", String(running)], ["Collected", rs(invoices.reduce((s, i) => s + i.received, 0)), "text-paid"],
+    ["Outstanding", rs(state.outstanding)], ["Needs your decision", String(cases.length)],
+    ["Being followed up", String(running)], ["Collected", rs(invoices.reduce((s, i) => s + i.received, 0))],
   ];
   return (
-    <div className="pt-7">
+    <div className="pt-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold tracking-tight sm:text-[28px]">{fresh ? "Start with your overdue invoices" : cases.length ? `${plural(cases.length, "invoice")} ${cases.length === 1 ? "needs" : "need"} your decision` : "You’re up to date"}</h1>
-        <a href="#schedule" className="btn btn-primary min-h-10 lg:hidden">Schedule a follow-up</a>
+        <h1 className="text-2xl font-semibold tracking-tight sm:text-[26px]">{fresh ? "Start with your overdue invoices" : cases.length ? `${plural(cases.length, "invoice")} ${cases.length === 1 ? "needs" : "need"} your decision` : "You’re up to date"}</h1>
+        <a href="#schedule" className="btn btn-primary min-h-10 xl:hidden">Schedule a follow-up</a>
       </div>
-      <dl className="glass mt-4 grid grid-cols-2 gap-1.5 rounded-lg p-2 lg:grid-cols-4">
-        {tiles.map(([name, value, tone]) => <div key={name} className="pane flex flex-col-reverse px-4 py-2.5"><dt className="text-mute">{name}</dt><dd className={cn("text-xl font-semibold tracking-tight sm:text-2xl", tone)}>{value}</dd></div>)}
+      <dl className="card mt-5 grid grid-cols-2 gap-px overflow-hidden bg-line lg:grid-cols-4">
+        {tiles.map(([name, value, tone]) => <div key={name} className="bg-white px-5 py-4"><dt className="text-[13px] text-mute">{name}</dt><dd className={cn("mt-1 text-xl font-semibold sm:text-[25px] sm:leading-8", tone)}>{value}</dd></div>)}
       </dl>
-      <div className="mt-4 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_21rem]">
-        <div className="min-w-0 space-y-4">{cases.length ? <Worklist cases={cases} openId={openId} open={open} /> : fresh ? <FirstRun state={state} /> : <AllClear state={state} />}</div>
-        <aside className="space-y-4"><Scheduler state={state} invoices={invoices} /><Upcoming invoices={invoices} /></aside>
+      <div className="mt-5 grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_19rem] min-[1400px]:grid-cols-[minmax(0,1fr)_21rem]">
+        <div className="min-w-0 space-y-5">{cases.length ? <Worklist cases={cases} openId={openId} open={open} /> : fresh ? <FirstRun state={state} /> : <AllClear state={state} />}</div>
+        <aside className="grid gap-5 max-xl:md:grid-cols-2 max-xl:items-start"><Scheduler state={state} invoices={invoices} /><Upcoming invoices={invoices} /></aside>
       </div>
     </div>
   );

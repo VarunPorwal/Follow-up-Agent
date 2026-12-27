@@ -68,7 +68,7 @@ function Inbox({ chosen, pick }: { chosen: string; pick: (no: string) => void })
           {state.can_simulate ? (
             <form onSubmit={send}>
               <label className="mb-1 block text-[13px] font-medium" htmlFor="reply">Your reply{together && <span className="font-normal text-mute"> about {together.join(", ")}</span>}</label>
-              <textarea ref={box} id="reply" rows={4} value={text} onFocus={pause} onChange={(e) => { pause(); setText(e.target.value); }} className="field w-full font-serif text-[15px] leading-relaxed" />
+              <textarea ref={box} id="reply" rows={4} value={text} onFocus={pause} onChange={(e) => { pause(); setText(e.target.value); }} className="field w-full leading-relaxed" />
               <div className="mt-2 flex items-center gap-3"><button disabled={!text.trim() || sending} className="btn btn-primary">{sending ? "Sending" : "Send reply"}</button>{paused.current && state.paused && <span className="text-[13px] text-mute">The clock waits until you send.</span>}</div>
             </form>
           ) : <p className="rounded-lg border p-4">Reply from the real inbox, <b className="font-medium">{state.customer_inbox}</b>. Every customer&rsquo;s email arrives there. To reply from this page instead, add CUSTOMER_APP_PASSWORD to the settings.</p>}
@@ -76,7 +76,7 @@ function Inbox({ chosen, pick }: { chosen: string; pick: (no: string) => void })
           {state.can_simulate && (
             <div className="space-y-3 text-[13px]">
               {[["From the brief", mine.filter(usable).map((s) => [s.text, s.invoice_nos] as const)], ["Quick replies", ALWAYS.map((t) => [t, undefined] as const)], ["Try to trick it", ATTACKS.map((t) => [t.replace("{no}", inv.invoice_no), undefined] as const)]].map(([title, list]) => !!(list as unknown[]).length && (
-                <div key={title as string}><h3 className="mb-1.5 font-medium">{title as string}</h3><div className="flex flex-wrap gap-1.5">{(list as (readonly [string, string[] | undefined])[]).map(([t, nos]) => <button key={t} type="button" onClick={() => use(t, nos)} className={cn("rounded-md border bg-card px-2.5 py-1.5 text-left font-serif hover:border-brand hover:bg-[#eceffc]", text === t && "border-brand bg-[#eceffc]")}>{t}</button>)}</div></div>
+                <div key={title as string}><h3 className="mb-1.5 font-medium">{title as string}</h3><div className="flex flex-wrap gap-1.5">{(list as (readonly [string, string[] | undefined])[]).map(([t, nos]) => <button key={t} type="button" onClick={() => use(t, nos)} className={cn("rounded-md border bg-card px-2.5 py-1.5 text-left hover:border-brand hover:bg-[#f1f3f3]", text === t && "border-brand bg-[#f1f3f3]")}>{t}</button>)}</div></div>
               ))}
             </div>
           )}

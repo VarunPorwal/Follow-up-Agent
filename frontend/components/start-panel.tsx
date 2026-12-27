@@ -35,7 +35,7 @@ export function StartPanel({ onStarted, only }: { onStarted?: () => void; only?:
       <div className="mb-2 flex flex-wrap gap-x-4 gap-y-1">{preset("Suggested five", new Set(SUGGESTED))}{preset("Every invoice", new Set(waiting.map((i) => i.invoice_no)))}{preset("None", new Set())}</div>
       <ul className="max-h-[42vh] divide-y overflow-y-auto rounded-lg border bg-card">
         {waiting.map((i) => (
-          <li key={i.invoice_no}><label className={cn("grid cursor-pointer grid-cols-[1.25rem_4.5rem_1fr_auto] items-center gap-2.5 px-3 py-2 hover:bg-paper", chosen.has(i.invoice_no) && "bg-brand/8")}>
+          <li key={i.invoice_no}><label className={cn("grid cursor-pointer grid-cols-[1.25rem_4.5rem_1fr_auto] items-center gap-2.5 px-3 py-2 hover:bg-paper", chosen.has(i.invoice_no) && "bg-paper")}>
             <input type="checkbox" checked={chosen.has(i.invoice_no)} onChange={() => toggle(i.invoice_no)} className="size-4 accent-brand" /><span className="font-mono text-[13px]">{i.invoice_no}</span><span className="truncate">{i.customer}</span><span>{rs(i.balance)}</span>
           </label></li>
         ))}

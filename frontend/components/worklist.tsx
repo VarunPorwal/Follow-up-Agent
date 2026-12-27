@@ -48,11 +48,11 @@ export function Worklist({ cases, openId, open }: { cases: CaseRow[]; openId: nu
   const [first, setFirst] = useState<string | null>(null);
   const groups = grouped(cases), order = groups.flatMap((g) => g.list);
   return (
-    <>
+    <div className="card overflow-hidden">
       {groups.map((g) => (
-        <section key={g.name} className="glass rounded-lg p-2 sm:p-2.5">
-          <h2 className="px-2.5 pt-1 pb-2 font-semibold">{g.name} <span className="font-normal text-mute">{g.list.length}</span></h2>
-          <ul data-queue className="space-y-1.5">
+        <section key={g.name} className="border-b last:border-b-0">
+          <h2 className="border-b bg-[#fafbfb] px-4 py-2.5 text-[13px] font-semibold sm:px-5">{g.name} <span className="font-normal text-mute">{g.list.length}</span></h2>
+          <ul data-queue className="divide-y">
             {g.list.map((c) => (
               <Row key={c.id} c={c} open={openId === c.id} first={openId === c.id ? first : null}
                 toggle={(action) => { setFirst(action ?? null); open(openId === c.id && !action ? null : c.id); }}
@@ -61,7 +61,7 @@ export function Worklist({ cases, openId, open }: { cases: CaseRow[]; openId: nu
           </ul>
         </section>
       ))}
-    </>
+    </div>
   );
 }
 
@@ -69,16 +69,17 @@ function Row({ c, open, first, toggle, onDone }: { c: CaseRow; open: boolean; fi
   const { run, busy } = useAct(c, onDone);
   const choose = (a: Action) => (a.needs ? toggle(a.id) : void run(a));
   return (
-    <li className={cn("pane", open && "pane-up")}>
-      <div className="grid items-center gap-x-5 gap-y-3 px-4 py-3.5 max-md:grid-cols-[minmax(0,1fr)] sm:px-5 md:grid-cols-[minmax(0,1fr)_auto]">
-        <button onClick={() => toggle()} aria-expanded={open} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 text-left">
+    <li className={cn("group/row transition-colors", open ? "bg-white" : "hover:bg-[#fafbfb]")}>
+      <div className="grid items-center gap-x-4 gap-y-3 px-4 py-3 max-md:grid-cols-[minmax(0,1fr)] sm:px-5 md:grid-cols-[minmax(0,1fr)_17.25rem]">
+        <button onClick={() => toggle()} aria-expanded={open} className="grid min-w-0 grid-cols-[1rem_minmax(0,1fr)_auto] items-center gap-x-3 text-left">
+          <ChevronDown size={16} className={cn("text-mute transition-transform", !open && "-rotate-90")} />
           <span className="min-w-0">
-            <span className="flex flex-wrap items-baseline gap-x-2.5"><b className="font-semibold">{c.invoice?.customer ?? c.sender ?? "Unknown sender"}</b>{c.invoice && <><span>{rs(c.invoice.balance)}</span><span className="text-[13px] text-mute">{c.invoice.invoice_no}</span></>}{!["paid", "dispute"].includes(c.code) && <span className="text-[13px] font-medium text-hold">{c.label}</span>}</span>
-            {!open && <span className={cn("mt-0.5 block truncate", c.quote ? "font-serif text-[15px]" : "text-mute")}>{c.quote ? <mark className="marked">{c.quote}</mark> : c.text}</span>}
+            <span className="flex items-baseline gap-x-2"><b className="truncate font-semibold">{c.invoice?.customer ?? c.sender ?? "Unknown sender"}</b>{c.invoice && <span className="shrink-0 text-[13px] text-mute max-sm:hidden">{c.invoice.invoice_no}</span>}</span>
+            {!open && <span className="mt-0.5 block truncate text-mute">{!["paid", "dispute"].includes(c.code) && <span className="font-medium text-hold">{c.label}. </span>}{c.quote ? <>&ldquo;{c.quote}&rdquo;</> : c.code === "promise_missed" ? null : c.text}</span>}
           </span>
-          <ChevronDown size={17} className={cn("text-mute transition-transform", open && "rotate-180")} />
+          {c.invoice && <span className="font-medium">{rs(c.invoice.balance)}</span>}
         </button>
-        {!open && <div className="flex gap-2 max-md:[&>*]:flex-1">{READ_FIRST.includes(c.code) ? <button onClick={() => toggle()} className="btn min-h-10">Review</button> : c.actions.slice(0, 2).map((a, i) => <button key={a.id} title={a.effect} disabled={busy} onClick={() => choose(a)} className={cn("btn min-h-10", i === 0 && "btn-primary")}>{a.label.split(",")[0]}</button>)}</div>}
+        {!open && <div className="flex gap-1 max-md:gap-2 max-md:[&>*]:flex-1 md:justify-end">{READ_FIRST.includes(c.code) ? <button onClick={() => toggle()} className="btn min-h-9 max-md:min-h-10">Review</button> : c.actions.slice(0, 2).map((a, i) => <button key={a.id} title={a.effect} disabled={busy} onClick={() => choose(a)} className={cn("btn min-h-9 px-2.5 max-md:min-h-10", i === 0 ? "group-hover/row:border-ink group-hover/row:bg-ink group-hover/row:text-white" : "md:order-first md:border-transparent md:bg-transparent md:text-mute md:hover:text-ink")}>{a.label.split(",")[0]}</button>)}</div>}
       </div>
       {open && <Detail key={first ?? ""} id={c.id} first={first} onDone={onDone} />}
     </li>
@@ -96,8 +97,8 @@ function Detail({ id, first, onDone }: { id: number; first: string | null; onDon
   const hints = [...new Set(c.reasons.flatMap((r) => r.hints))];
   const others = c.reasons.filter((r) => r.text !== c.text);
   return (
-    <div className="rise px-4 pb-4 sm:px-5">
-      {letter && <blockquote className="max-h-72 overflow-y-auto font-serif text-[17px] leading-relaxed break-words whitespace-pre-wrap"><Marked text={letter.clean_text || "(no text)"} evidence={letter.reading?.evidence} /></blockquote>}
+    <div className="rise px-4 pb-5 sm:px-5 sm:pl-12">
+      {letter && <blockquote className="max-h-72 overflow-y-auto text-[17px] leading-relaxed break-words whitespace-pre-wrap"><Marked text={letter.clean_text || "(no text)"} evidence={letter.reading?.evidence} /></blockquote>}
       {!letter && <p className="text-[15px]">{c.text}</p>}
       <p className="mt-1.5 text-[13px] text-mute">{inv ? <>{letter && `${inv.contact_name}, ${shortDay(letter.at)}. `}<button onClick={() => openInvoice(inv.invoice_no)} className="link">{inv.invoice_no}</button>, {plural(inv.days_overdue, "day")} late</> : letter && `${letter.sender}, ${shortDay(letter.at)}`}</p>
       <h3 className="mt-5 text-base font-semibold">{QUESTION[c.code] ?? "What should happen?"}</h3>
@@ -134,9 +135,9 @@ export function FirstRun({ state }: { state: AppState }) {
   }
   return (
     <>
-      <div className="glass rounded-lg p-2.5"><div className="pane pane-up px-6 py-6 sm:px-8">
+      <div className="card"><div className="px-6 py-6 sm:px-8">
         <p className="text-mute">To {first?.contact_name ?? "Rakesh Sharma"}, {first?.customer ?? "Sharma Traders"}</p>
-        <p className="mt-3 font-serif text-[19px] leading-relaxed sm:text-[21px]">This is a friendly reminder that invoice {first?.invoice_no ?? "INV-101"}{first && <> for {rs(first.balance)}</>} is still outstanding. <mark className="marked marked-in">Could you please share the expected payment date?</mark></p>
+        <p className="mt-3 text-[19px] leading-relaxed sm:text-[21px]">This is a friendly reminder that invoice {first?.invoice_no ?? "INV-101"}{first && <> for {rs(first.balance)}</>} is still outstanding. <mark className="marked">Could you please share the expected payment date?</mark></p>
       </div></div>
       <div className="mt-6 flex flex-wrap items-center gap-3">
         <button onClick={start} disabled={busy} className="btn btn-primary min-h-12 px-6 text-base">Start chasing 5 invoices</button>
@@ -144,7 +145,7 @@ export function FirstRun({ state }: { state: AppState }) {
       </div>
       <p className="mt-3 text-mute">{state.mail_mode === "gmail" ? `Sends 5 real emails, only to ${state.customer_inbox.replace("@", "+…@")}.` : "Test mode. No email leaves this app."}</p>
       <Fold label="How replies are handled" className="mt-4">
-        <dl className="mt-2 grid gap-x-10 gap-y-5 pane p-6 sm:grid-cols-2">{ANSWERS.map(([q, a]) => <div key={q}><dt className="font-serif text-[17px]"><mark className="marked">{q}</mark></dt><dd className="mt-0.5 text-mute">{a}</dd></div>)}</dl>
+        <dl className="mt-2 grid gap-x-10 gap-y-5 card p-6 sm:grid-cols-2">{ANSWERS.map(([q, a]) => <div key={q}><dt className="text-[17px]"><mark className="marked">{q}</mark></dt><dd className="mt-0.5 text-mute">{a}</dd></div>)}</dl>
       </Fold>
     </>
   );
@@ -154,7 +155,7 @@ export function AllClear({ state }: { state: AppState }) {
   const { openReply } = usePanel();
   const running = state.counts.CHASING + state.counts.PROMISED;
   return (
-    <section className="glass rounded-lg p-2.5"><div className="pane pane-up px-6 py-12 text-center">
+    <section className="card"><div className="px-6 py-12 text-center">
       <span className="mx-auto grid size-11 place-items-center rounded-full bg-paid-soft text-paid"><Check size={22} /></span>
       <h2 className="mt-3 text-xl font-semibold tracking-tight">Nothing needs your decision</h2>
       <p className="mx-auto mt-1 max-w-[44ch] text-mute">{running ? `The agent is following up on ${plural(running, "invoice")}. Replies that need you appear here.` : "Schedule a follow-up to start."}{state.paused && " The clock is paused."}</p>

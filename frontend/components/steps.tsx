@@ -17,7 +17,7 @@ export function Steps({ invoice }: { invoice: InvoiceRow }) {
         return (
           <li key={k} className="relative flex items-baseline gap-3 pb-2.5 pl-6 last:pb-0">
             {k < list.length - 1 && <i aria-hidden className="absolute top-3 -bottom-2 left-[4.5px] w-px bg-[#c0c5de]" />}
-            <i aria-hidden className={cn("absolute top-[6px] left-0 size-2.5 rounded-full border-2", ahead ? "border-[#949bc0] bg-white" : "border-brand bg-brand")} />
+            <i aria-hidden className={cn("absolute top-[6px] left-0 size-2.5 rounded-full border-2", ahead ? "border-[#a3abb0] bg-white" : "border-brand bg-brand")} />
             <span className={cn(ahead && "text-mute")}>{words(i)}</span><time className="ml-auto text-mute">{shortDay(i.at)}</time>
           </li>
         );

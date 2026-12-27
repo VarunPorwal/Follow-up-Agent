@@ -19,7 +19,7 @@ export function EventList({ events, onInvoice }: { events: LogEvent[]; onInvoice
       {days.map(([d, list]) => (
         <section key={d}>
           <h3 className="mb-2 text-lg font-semibold tracking-tight">{longDay(d)}</h3>
-          <ol className="pane divide-y px-4">
+          <ol className="card divide-y overflow-hidden [&>li]:px-4">
             {list.map((e) => (
               <li key={e.id}><Entry e={e} onInvoice={onInvoice} /></li>
             ))}
@@ -34,13 +34,13 @@ export function EventList({ events, onInvoice }: { events: LogEvent[]; onInvoice
 function Entry({ e, onInvoice }: { e: LogEvent; onInvoice?: (no: string) => void }) {
   return (
     <details className="group">
-      <summary className="grid list-none grid-cols-[3rem_1fr_auto] items-baseline gap-x-3 py-2.5 hover:bg-brand/5 [&::-webkit-details-marker]:hidden">
+      <summary className="-mx-4 grid list-none px-4 grid-cols-[3rem_1fr_auto] items-baseline gap-x-3 py-2.5 hover:bg-paper [&::-webkit-details-marker]:hidden">
         <time className="text-[13px] text-mute" title={`Real time ${clockTime(e.real_time)}`}>{clockTime(e.sim_time)}</time>
         <span className="min-w-0">{onInvoice && e.customer && <b className="font-medium">{e.customer}. </b>}<span className={cn(e.type === "email_skipped" && "text-mute")}>{e.reason}</span></span>
         <ChevronDown size={15} className="self-center text-mute opacity-40 transition-transform group-hover:opacity-100 group-open:rotate-180" />
       </summary>
       <dl className="mb-3 ml-[3.75rem] grid grid-cols-[5.5rem_1fr] gap-x-3 gap-y-1.5 border-l-[3px] border-marker py-1 pl-4">
-        {e.evidence && <><dt className="text-mute">They wrote</dt><dd className="font-serif text-[15px]"><mark className="marked">{e.evidence}</mark></dd></>}
+        {e.evidence && <><dt className="text-mute">They wrote</dt><dd className=""><mark className="marked">{e.evidence}</mark></dd></>}
         {e.understood && <><dt className="text-mute">Read as</dt><dd>{e.understood}</dd></>}
         {e.rule && <><dt className="text-mute">Rule</dt><dd>{e.rule}</dd></>}
         {e.after_code && e.before_code !== e.after_code && <><dt className="text-mute">Status</dt><dd className="flex flex-wrap items-center gap-1.5">{e.before_code && <StatusChip status={e.before_code} className="opacity-60" />}<span aria-label="to" className="text-mute">→</span><StatusChip status={e.after_code} /></dd></>}

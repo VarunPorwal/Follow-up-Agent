@@ -11,7 +11,7 @@ export function Marked({ text, evidence }: { text: string; evidence?: string | n
   const pattern = squash(evidence.trim()).split(" ").map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("\\s+");
   const m = pattern ? new RegExp(pattern, "i").exec(text) : null;
   if (!m) return <>{text}</>;
-  return <>{text.slice(0, m.index)}<mark className="marked marked-in">{m[0]}</mark>{text.slice(m.index + m[0].length)}</>;
+  return <>{text.slice(0, m.index)}<mark className="marked">{m[0]}</mark>{text.slice(m.index + m[0].length)}</>;
 }
 
 export function readingSummary(r: Reading): string {
@@ -91,7 +91,7 @@ function Reply({ m, children }: { m: ReplyItem; children?: React.ReactNode }) {
         <span className="font-medium">{m.mail_kind === "bounce" ? "Delivery failure" : m.mail_kind === "auto" ? "Automatic reply" : "Customer reply"}</span>
         <time className="ml-auto text-[13px] text-mute">{dayAndTime(m.at)}</time>
       </header>
-      <p className="mt-2 max-w-[62ch] font-serif text-[15px] leading-relaxed break-words whitespace-pre-wrap"><Marked text={m.clean_text || m.text || "(no text)"} evidence={m.reading?.evidence} /></p>
+      <p className="mt-2 max-w-[62ch] leading-relaxed break-words whitespace-pre-wrap"><Marked text={m.clean_text || m.text || "(no text)"} evidence={m.reading?.evidence} /></p>
       {m.attachments.length > 0 && <p className="mt-2 flex items-center gap-1.5 text-[13px] text-mute"><Paperclip size={13} />Attachment not read: {m.attachments.join(", ")}</p>}
       {m.status === "NEW" ? <p className="mt-3 text-[13px] font-medium text-brand">Reading this now</p> : <ReadingTrace m={m} />}
       {children}

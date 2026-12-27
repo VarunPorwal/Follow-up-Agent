@@ -51,11 +51,11 @@ export function Scheduler({ state, invoices }: { state: AppState; invoices: Invo
     } catch (e) { failed(e); } finally { setBusy(false); }
   }
   return (
-    <section id="schedule" aria-labelledby="schedule-h" className="glass scroll-mt-20 rounded-lg p-2.5">
-      <h2 id="schedule-h" className="flex items-center gap-2 px-2 pt-1 pb-2.5 font-semibold"><CalendarClock size={17} className="text-brand" />Schedule a follow-up</h2>
-      <div className="pane pane-up space-y-3 p-3.5">
+    <section id="schedule" aria-labelledby="schedule-h" className="card scroll-mt-20">
+      <h2 id="schedule-h" className="flex items-center gap-2 border-b px-4 py-3 font-semibold"><CalendarClock size={17} className="text-mute" />Schedule a follow-up</h2>
+      <div className="space-y-3 p-4">
         {picked ? (
-          <div className="flex items-start gap-2 rounded-md bg-brand/8 py-2 pr-1.5 pl-3">
+          <div className="flex items-start gap-2 rounded-md bg-paper py-2 pr-1.5 pl-3">
             <span className="min-w-0 flex-1"><b className="block truncate font-semibold">{picked.customer}</b><span className="text-[13px] text-mute">{picked.invoice_no}, {rs(picked.balance)}{picked.next.at && `. Now set for ${shortDay(picked.next.at)}`}</span></span>
             <button aria-label="Choose another invoice" onClick={() => pick(null)} className="grid size-8 shrink-0 place-items-center rounded-md text-mute hover:bg-white"><X size={16} /></button>
           </div>
@@ -64,7 +64,7 @@ export function Scheduler({ state, invoices }: { state: AppState; invoices: Invo
             <label className="relative block"><span className="sr-only">Customer or invoice</span><Search size={16} className="absolute top-3 left-3 text-mute" />
               <input value={q} onFocus={() => setLooking(true)} onChange={(e) => { setQ(e.target.value); setLooking(true); }} onKeyDown={(e) => { if (e.key === "Enter" && found[0]) { e.preventDefault(); pick(found[0].invoice_no); } if (e.key === "Escape") setLooking(false); }} placeholder="Customer or invoice" className="field min-h-10 w-full pl-9" /></label>
             {looking && <ul className="rise mt-1.5 max-h-60 overflow-y-auto rounded-md border bg-white p-1">
-              {found.map((i) => <li key={i.invoice_no}><button type="button" onClick={() => pick(i.invoice_no)} className="grid w-full grid-cols-[1fr_auto] gap-x-3 rounded-md px-2.5 py-1.5 text-left hover:bg-brand/8"><span className="truncate font-medium">{i.customer}</span><span>{rs(i.balance)}</span><span className="text-[13px] text-mute">{i.invoice_no}</span><span className="text-[13px] text-mute">{i.next.at ? `Set for ${shortDay(i.next.at)}` : `${plural(i.days_overdue, "day")} late`}</span></button></li>)}
+              {found.map((i) => <li key={i.invoice_no}><button type="button" onClick={() => pick(i.invoice_no)} className="grid w-full grid-cols-[1fr_auto] gap-x-3 rounded-md px-2.5 py-1.5 text-left hover:bg-paper"><span className="truncate font-medium">{i.customer}</span><span>{rs(i.balance)}</span><span className="text-[13px] text-mute">{i.invoice_no}</span><span className="text-[13px] text-mute">{i.next.at ? `Set for ${shortDay(i.next.at)}` : `${plural(i.days_overdue, "day")} late`}</span></button></li>)}
               {!found.length && <li className="px-2.5 py-3 text-mute">No invoice to schedule matches that.</li>}
             </ul>}
           </div>
@@ -73,7 +73,7 @@ export function Scheduler({ state, invoices }: { state: AppState; invoices: Invo
         <button onClick={save} disabled={!picked || busy} className="btn btn-primary min-h-11 w-full text-[15px]">{!picked ? "Choose an invoice" : on ? `Schedule for ${shortDay(on)}` : "Send now"}</button>
         {state.mail_mode === "gmail" && <p className="text-[13px] text-mute">Sends a real email to your test inbox.</p>}
       </div>
-      <button onClick={() => go({ start: "1" })} className="mt-1 min-h-9 px-2 font-medium text-brand hover:underline">Schedule several at once</button>
+      <button onClick={() => go({ start: "1" })} className="min-h-11 w-full border-t px-4 text-left font-medium text-brand hover:underline">Schedule several at once</button>
     </section>
   );
 }
@@ -85,20 +85,20 @@ export function Upcoming({ invoices }: { invoices: InvoiceRow[] }) {
   const list = invoices.filter((i) => i.next.at).sort((a, b) => a.next.at!.localeCompare(b.next.at!));
   const change = (no: string) => { go({ plan: no }, true); document.getElementById("schedule")?.scrollIntoView({ behavior: "smooth", block: "start" }); };
   return (
-    <section aria-labelledby="next-h" className="glass rounded-lg p-2.5">
-      <h2 id="next-h" className="px-2 pt-1 pb-2 font-semibold">Coming up {list.length > 0 && <span className="font-normal text-mute">{list.length}</span>}</h2>
-      {!list.length ? <p className="pane px-3.5 py-3 text-mute">Nothing is scheduled yet.</p> : (
-        <ul className="pane divide-y">
+    <section aria-labelledby="next-h" className="card">
+      <h2 id="next-h" className="border-b px-4 py-3 font-semibold">Coming up {list.length > 0 && <span className="font-normal text-mute">{list.length}</span>}</h2>
+      {!list.length ? <p className="px-4 py-3 text-mute">Nothing is scheduled yet.</p> : (
+        <ul className="divide-y">
           {(all ? list : list.slice(0, 4)).map((i) => (
-            <li key={i.invoice_no} className="grid grid-cols-[3.4rem_minmax(0,1fr)_auto] items-center gap-2 py-2 pr-1.5 pl-3.5">
-              <time className="font-semibold text-brand">{shortDay(i.next.at!)}</time>
+            <li key={i.invoice_no} className="grid grid-cols-[3.4rem_minmax(0,1fr)_auto] items-center gap-2 py-2 pr-2 pl-4">
+              <time className="text-[13px] text-mute">{shortDay(i.next.at!)}</time>
               <button onClick={() => openInvoice(i.invoice_no)} className="min-w-0 text-left"><span className="block truncate font-medium">{i.customer}</span><span className="block truncate text-[13px] text-mute">{i.status === "PROMISED" ? "Promised to pay" : i.next.text === "Hand to a person" ? "Comes to you if unanswered" : i.next.text}</span></button>
-              {canSchedule(i) && <button onClick={() => change(i.invoice_no)} aria-label={`Change the day for ${i.customer}, ${i.invoice_no}`} className="min-h-9 rounded-md px-2.5 text-[13px] font-medium text-brand hover:bg-brand/8">Change</button>}
+              {canSchedule(i) && <button onClick={() => change(i.invoice_no)} aria-label={`Change the day for ${i.customer}, ${i.invoice_no}`} className="min-h-9 rounded-md px-2.5 text-[13px] font-medium text-brand hover:bg-paper">Change</button>}
             </li>
           ))}
         </ul>
       )}
-      {list.length > 4 && <button onClick={() => setAll(!all)} aria-expanded={all} className="mt-1 inline-flex min-h-9 items-center gap-1.5 px-2 font-medium text-brand hover:underline">{all ? "Show fewer" : `Show all ${list.length}`}<ChevronDown size={15} className={cn(all && "rotate-180")} /></button>}
+      {list.length > 4 && <button onClick={() => setAll(!all)} aria-expanded={all} className="flex min-h-11 w-full items-center gap-1.5 border-t px-4 font-medium text-brand hover:underline">{all ? "Show fewer" : `Show all ${list.length}`}<ChevronDown size={15} className={cn(all && "rotate-180")} /></button>}
     </section>
   );
 }
