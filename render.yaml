@@ -1,0 +1,26 @@
+# Render Blueprint: the backend. The database is on Neon and the website on Vercel (see README, Hosting).
+# Starts on the free plan with pretend email. Real Gmail needs a paid instance, because free ones block mail ports.
+services:
+  - type: web
+    name: follow-up-agent
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    envVars:
+      # Neon's direct connection string, not the pooled one (no "-pooler" in it)
+      - key: DATABASE_URL
+        sync: false
+      - key: API_KEY
+        generateValue: true
+      - key: AI_MODE
+        value: gemini
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: MAIL_MODE
+        value: fake
+      # Lets the workspace reload the invoices, which is needed after switching to real email.
+      - key: ALLOW_RESET
+        value: "true"
