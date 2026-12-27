@@ -91,13 +91,13 @@ Workspace (Next.js) ──▶ API + worker (FastAPI) ──▶ Postgres
 
 ### The workspace
 
-It shows one decision at a time and keeps the rest a click away.
+Built for someone with two minutes. The page lists only what needs a person, and most rows can be answered without opening them.
 
-- **Needs attention** shows the customer's words with the agent's evidence highlighted, one question and the two likeliest answers. **More options** has the other actions and "The agent read this wrong". **View details** has the reasoning, the timeline and the emails. Most actions can be undone for 10 seconds.
+- **Needs attention** groups the same kind of decision, so all the payments can be checked against one bank statement. Each row has the customer's own words and the two likeliest answers. Open a row for the full message, every option and why the agent asked. Messages that need care, such as a stop request, have no one-click answer. Most actions can be undone for 10 seconds.
 - **All invoices** groups them by who acts next: needs a decision, in progress, not started, finished.
 - **Activity** has one line for everything sent, skipped, read or changed. Open a line for the evidence and the rule.
 - **The ⋯ menu** has the demo controls (reply as a customer, clock speed), search, pausing all email and the evaluation report.
-- Keys: `J` and `K` move, `1` to `4` act, `Z` undoes, `R` replies as a customer, `Ctrl K` or `⌘K` searches.
+- Keys: `J` and `K` open the next and previous row, `1` to `4` answer it, `Z` undoes, `R` replies as a customer, `Ctrl K` or `⌘K` searches.
 
 ## How well it reads
 

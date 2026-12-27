@@ -6,7 +6,7 @@ import { api, useData } from "@/lib/data";
 import { fullDay, plural, rs, shortDay } from "@/lib/format";
 import { cn } from "@/lib/cn";
 import { AmountForm, CorrectReading, NoteForm } from "./case-actions";
-import { Fold } from "./desk";
+import { Fold } from "./worklist";
 import { Conversation } from "./conversation";
 import { EventList } from "./events";
 import { usePanel } from "./shell";

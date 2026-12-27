@@ -19,7 +19,7 @@ export function EventList({ events, onInvoice }: { events: LogEvent[]; onInvoice
       {days.map(([d, list]) => (
         <section key={d}>
           <h3 className="mb-2 text-lg font-semibold tracking-tight">{longDay(d)}</h3>
-          <ol className="divide-y border-y">
+          <ol className="divide-y rounded-lg border bg-white px-4">
             {list.map((e) => (
               <li key={e.id}><Entry e={e} onInvoice={onInvoice} /></li>
             ))}

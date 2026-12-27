@@ -153,7 +153,7 @@ def cases(s: Session) -> list[dict]:
         top = primary_reason(c)
         quote = next((r["evidence"] for r in reversed(c.reasons) if r["evidence"]), None)
         orphan = s.get(Message, c.message_id) if c.message_id and not c.invoice else None
-        out.append(dict(id=c.id, version=c.version, priority=c.priority, code=top["code"], label=top["label"], text=top["text"],
+        out.append(dict(id=c.id, version=c.version, actions=actions_for(s, c), priority=c.priority, code=top["code"], label=top["label"], text=top["text"],
                         quote=quote or (orphan.clean_text[:160] if orphan else None), extra=len({r["label"] for r in c.reasons}) - 1,
                         opened_real=iso(c.opened_real), opened_sim=iso(c.opened_sim), waiting_seconds=(now - c.opened_real).total_seconds(),
                         invoice=summary.get(c.invoice.invoice_no) if c.invoice else None, sender=orphan.from_email if orphan else None))

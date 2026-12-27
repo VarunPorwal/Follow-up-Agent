@@ -4,7 +4,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { Command } from "cmdk";
 import { Dialog, DropdownMenu } from "radix-ui";
-import { Check, ChevronRight, CircleAlert, Ellipsis, MailX, Pause, Play, Send } from "lucide-react";
+import { Check, ChevronRight, CircleAlert, Ellipsis, MailCheck, MailX, Pause, Play, Send } from "lucide-react";
 import { api, StateContext, useData, useSimNow } from "@/lib/data";
 import type { AppState, InvoiceRow } from "@/lib/types";
 import { cn } from "@/lib/cn";
@@ -43,7 +43,7 @@ function Workspace({ children }: { children: React.ReactNode }) {
         <a href="#main" className="btn fixed top-2 left-2 z-[70] -translate-y-16 focus:translate-y-0">Skip to content</a>
         <Header />
         <Notices state={state} unreachable={!!error} />
-        <main id="main" className="mx-auto max-w-[1240px] px-4 pb-24 sm:px-6">{children}</main>
+        <main id="main" className="mx-auto max-w-[960px] px-4 pb-24 sm:px-6">{children}</main>
         <InvoiceSheet />
         <ReplySheet />
         <StartSheet />
@@ -58,16 +58,16 @@ function Header() {
   const path = usePathname();
   const tabs: [string, string, string][] = [["/", "Needs attention", "Decide"], ["/invoices", "All invoices", "Invoices"], ["/activity", "Activity", "Activity"]];
   return (
-    <header className="sticky top-0 z-30 bg-desk text-white">
-      <div className="mx-auto flex h-14 max-w-[1240px] items-center px-4 sm:gap-x-2 sm:px-6">
-        <Link href="/" aria-label="Follow-Up, home" className="mr-1.5 shrink-0 sm:mr-4 focus-visible:outline-marker">
-          <svg width="26" height="26" viewBox="0 0 32 32" aria-hidden><rect width="32" height="32" rx="7" fill="#17212B" /><rect x="6" y="14" width="20" height="4" fill="#FFE45C" /><path d="M20 7v18" stroke="#fff" strokeWidth="2.5" /></svg>
+    <header className="sticky top-0 z-30 border-b bg-white">
+      <div className="mx-auto flex h-14 max-w-[960px] items-center px-4 sm:gap-x-2 sm:px-6">
+        <Link href="/" aria-label="Follow-Up, home" className="mr-1.5 shrink-0 sm:mr-4">
+          <span className="flex items-center gap-2.5"><span className="grid size-8 place-items-center rounded-lg bg-petrol text-white"><MailCheck size={18} /></span><b className="font-semibold max-md:hidden">Follow-Up Agent</b></span>
         </Link>
         <nav aria-label="Pages" className="flex h-full">
           {tabs.map(([href, label, short]) => (
-            <Link key={href} href={href} aria-label={label} aria-current={path === href ? "page" : undefined} className={cn("relative flex items-center gap-1.5 px-1.5 font-medium whitespace-nowrap text-white/70 hover:text-white focus-visible:outline-marker sm:px-3", path === href && "text-white after:absolute after:inset-x-2 after:bottom-0 after:h-1 after:bg-marker sm:after:inset-x-3")}>
+            <Link key={href} href={href} aria-label={label} aria-current={path === href ? "page" : undefined} className={cn("relative flex items-center gap-1.5 px-1.5 font-medium whitespace-nowrap text-mute hover:text-ink sm:px-3", path === href && "text-ink after:absolute after:inset-x-2 after:bottom-0 after:h-[3px] after:bg-petrol sm:after:inset-x-3")}>
               <span className="sm:hidden">{short}</span><span className="max-sm:hidden">{label}</span>
-              {href === "/" && !!state?.attention && <span className="min-w-5 rounded-full bg-marker px-1.5 text-center text-xs leading-5 font-semibold text-ink">{state.attention}</span>}
+              {href === "/" && !!state?.attention && <span className="min-w-5 rounded-full bg-disputed px-1.5 text-center text-xs leading-5 font-semibold text-white">{state.attention}</span>}
             </Link>
           ))}
         </nav>
@@ -83,7 +83,7 @@ function Clock({ state }: { state?: AppState }) {
   if (!state || !now) return <div className="h-9 w-24" />;
   const flip = async () => { try { await api("clock", { paused: !state.paused }); done(state.paused ? "Clock running." : "Clock paused. Nothing becomes due while it's stopped."); } catch (e) { failed(e); } };
   return (
-    <button onClick={flip} aria-label={state.paused ? "Start the clock" : "Pause the clock"} title={`${longDay(now)}, ${clockTime(now)}. Simulated time.`} className={cn("flex h-10 items-center gap-1.5 rounded-full px-1.5 font-medium hover:bg-white/12 sm:gap-2 sm:px-3 focus-visible:outline-marker", state.paused && "text-marker")}>
+    <button onClick={flip} aria-label={state.paused ? "Start the clock" : "Pause the clock"} title={`${longDay(now)}, ${clockTime(now)}. Simulated time.`} className={cn("flex h-10 items-center gap-1.5 rounded-full px-1.5 font-medium hover:bg-paper sm:gap-2 sm:px-3", state.paused ? "text-hold" : "text-ink")}>
       {state.paused ? <Play size={15} fill="currentColor" /> : <Pause size={15} fill="currentColor" />}<time className="whitespace-nowrap">{shortDay(now)}</time>
     </button>
   );
@@ -99,7 +99,7 @@ function Menu({ state }: { state?: AppState }) {
   const M = DropdownMenu;
   return (
     <M.Root>
-      <M.Trigger aria-label="More" className="-mr-2 grid size-10 place-items-center rounded-full hover:bg-white/12 focus-visible:outline-marker"><Ellipsis size={20} /></M.Trigger>
+      <M.Trigger aria-label="More" className="-mr-2 grid size-10 place-items-center rounded-full hover:bg-paper"><Ellipsis size={20} /></M.Trigger>
       <M.Portal>
         <M.Content align="end" sideOffset={6} className="rise z-50 w-64 rounded-lg bg-white p-1.5 text-ink shadow-[0_18px_50px_rgb(3_30_34/.3)]">
           {state?.can_simulate && <M.Item className={item} onSelect={() => openReply()}>Reply as a customer<kbd className="ml-auto font-mono text-xs text-mute">R</kbd></M.Item>}
@@ -140,7 +140,7 @@ function Notices({ state, unreachable }: { state?: AppState; unreachable: boolea
     <div role="status" className="border-b bg-card">
       {list.map((n) => (
         <div key={n.text} className={cn("px-4 sm:px-6", n.bad ? "bg-disputed-soft text-disputed" : "bg-hold-soft text-hold")}>
-          <p className="mx-auto flex max-w-[1240px] flex-wrap items-center gap-2.5 py-2 font-medium">{n.bad ? <CircleAlert size={16} /> : <MailX size={16} />}{n.text}{n.action}</p>
+          <p className="mx-auto flex max-w-[960px] flex-wrap items-center gap-2.5 py-2 font-medium">{n.bad ? <CircleAlert size={16} /> : <MailX size={16} />}{n.text}{n.action}</p>
         </div>
       ))}
     </div>

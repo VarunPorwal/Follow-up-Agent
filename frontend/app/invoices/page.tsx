@@ -31,11 +31,11 @@ export default function Invoices() {
         <label className="relative max-sm:w-full"><span className="sr-only">Search invoices</span><Search size={16} className="absolute top-3 left-3 text-mute" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find an invoice or customer" className="field min-h-10 w-full pl-9 sm:w-72" /></label>
       </div>
       <div aria-hidden className="mt-6 flex h-3 gap-[3px]">{piles.map((p) => <i key={p.name} className={cn("rounded-[2px] transition-[flex-grow] duration-700", p.bar)} style={{ flexGrow: Math.max(p.list.length, 0.6) }} />)}</div>
-      <div className="mt-3">
+      <div className="mt-4">
         {piles.map((p) => {
           const shown = !!words.length || (open[p.name] ?? (p.open || quiet));
           return (
-            <section key={p.name} className="border-b">
+            <section key={p.name} className="mt-3 rounded-lg border bg-white px-4">
               <button onClick={() => setOpen({ ...open, [p.name]: !shown })} aria-expanded={shown} className="flex min-h-14 w-full items-center gap-2.5 text-left">
                 <i aria-hidden className={cn("size-3 rounded-[2px]", p.bar)} /><h2 className="text-lg font-semibold tracking-tight">{p.name}</h2><span className="text-lg text-mute">{p.list.length}</span>
                 <span className="ml-auto text-mute">{p.name !== "Finished" && rs(p.sum)}</span><ChevronDown size={18} className={cn("text-mute transition-transform", shown && "rotate-180")} />

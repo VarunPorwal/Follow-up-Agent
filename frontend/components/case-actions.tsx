@@ -1,6 +1,6 @@
 "use client";
 import { ChevronDown } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import type { Action, CaseDetail, InvoiceRow } from "@/lib/types";
 import { api, ApiError, refresh, useAppState, useData, useSimClock } from "@/lib/data";
 import { cn } from "@/lib/cn";
@@ -12,27 +12,31 @@ const DONE: Record<string, string> = {
   update_contact: "Contact updated.", retry: "Sending it again.", handled: "Marked as handled.", ignore: "Reply ignored.", choose_invoice: "Linked. The agent is reading it now.",
 };
 
-/** Every choice states its exact effect before you take it. Choices that need more open in place. */
-export function CaseActions({ c, onDone, extra }: { c: CaseDetail; onDone: (action: string) => void; extra?: React.ReactNode }) {
-  const [openId, setOpen] = useState<string | null>(null);
-  const [more, setMore] = useState(false);
+/** Carries out one answer on a case. */
+export function useAct(c: Pick<CaseDetail, "id" | "version" | "invoice">, onDone: (action: string) => void) {
   const [busy, setBusy] = useState(false);
   const { done, failed } = useToast();
-  const refs = useRef<(HTMLButtonElement | null)[]>([]);
-
   async function run(a: Action, extra: object = {}) {
     if (busy) return;
     setBusy(true);
     try {
       const r = await api<{ undo_id: number | null }>(`cases/${c.id}/act`, { action: a.id, version: c.version, ...extra });
-      done(`${c.invoice ? c.invoice.invoice_no + ": " : ""}${DONE[a.id]}`, r.undo_id);
-      setOpen(null);
+      done(`${c.invoice ? c.invoice.customer + ": " : ""}${DONE[a.id]}`, r.undo_id);
       onDone(a.id);
     } catch (e) {
       failed(e);
       if (e instanceof ApiError && e.status === 409) refresh();
     } finally { setBusy(false); }
   }
+  return { run, busy };
+}
+
+/** Every choice states its exact effect before you take it. Choices that need more open in place. */
+export function CaseActions({ c, onDone, extra, first = null }: { c: CaseDetail; onDone: (action: string) => void; extra?: React.ReactNode; first?: string | null }) {
+  const [openId, setOpen] = useState<string | null>(first);
+  const [more, setMore] = useState(false);
+  const { run, busy } = useAct(c, onDone);
+
   const choose = (a: Action) => (a.needs ? setOpen(openId === a.id ? null : a.id) : void run(a));
 
   useEffect(() => {
@@ -47,22 +51,22 @@ export function CaseActions({ c, onDone, extra }: { c: CaseDetail; onDone: (acti
 
   const rest = c.actions.length > 2 || !!extra;
   const choice = (a: Action, i: number) => (
-    <button key={a.id} ref={(el) => { refs.current[i] = el; }} disabled={busy} onClick={() => choose(a)} aria-expanded={a.needs ? openId === a.id : undefined}
-      className={cn("choice flex flex-col rounded-lg px-5 py-4 text-left transition-[transform,background-color] active:translate-y-px disabled:opacity-60", i === 0 ? "bg-marker hover:bg-[#fff0a0]" : "bg-white hover:bg-[#e9f2f2]", openId === a.id && "ring-3 ring-white/60")}>
-      <span className="block text-[17px] font-semibold text-ink">{a.label}</span><span className="mt-0.5 block text-ink/75">{a.effect}</span>
+    <button key={a.id} disabled={busy} onClick={() => choose(a)} aria-expanded={a.needs ? openId === a.id : undefined}
+      className={cn("flex flex-col rounded-md border px-4 py-3 text-left transition-colors disabled:opacity-60", i === 0 ? "border-petrol bg-petrol text-white hover:bg-petrol-deep" : "bg-white hover:bg-paper", openId === a.id && i > 0 && "border-petrol")}>
+      <span className="block font-semibold">{a.label}</span><span className={cn("block text-[13px]", i === 0 ? "text-white/85" : "text-mute")}>{a.effect}</span>
     </button>
   );
-  const form = (from: number, to: number) => { const a = c.actions.slice(from, to).find((x) => x.id === openId); return a && <div className="rise mt-3 rounded-lg bg-white p-5"><Form a={a} c={c} busy={busy} submit={(x) => run(a, x)} /></div>; };
+  const form = (from: number, to: number) => { const a = c.actions.slice(from, to).find((x) => x.id === openId); return a && <div className="rise mt-2.5 rounded-md border bg-paper p-4"><Form a={a} c={c} busy={busy} submit={(x) => run(a, x)} /></div>; };
   return (
     <div>
-      <div className="grid gap-3 sm:grid-cols-2">{c.actions.slice(0, 2).map(choice)}</div>
+      <div className="grid gap-2.5 sm:grid-cols-2">{c.actions.slice(0, 2).map(choice)}</div>
       {form(0, 2)}
       {rest && (
-        <div className="mt-3">
-          <button onClick={() => { setMore(!more); if (more) setOpen(null); }} aria-expanded={more} className="inline-flex min-h-9 items-center gap-1.5 rounded font-medium text-white/80 hover:text-white">More options<ChevronDown size={16} className={cn("transition-transform", more && "rotate-180")} /></button>
-          {more && <div className="rise mt-2 grid gap-3 sm:grid-cols-2">{c.actions.slice(2).map((a, i) => choice(a, i + 2))}</div>}
+        <div className="mt-1.5">
+          <button onClick={() => { setMore(!more); if (more) setOpen(null); }} aria-expanded={more} className="inline-flex min-h-9 items-center gap-1.5 rounded font-medium text-petrol hover:underline">More options<ChevronDown size={16} className={cn("transition-transform", more && "rotate-180")} /></button>
+          {more && <div className="rise mt-2 grid gap-2.5 sm:grid-cols-2">{c.actions.slice(2).map((a, i) => choice(a, i + 2))}</div>}
           {more && form(2, 9)}
-          {more && extra && <div className="rise mt-3 rounded-lg bg-white px-5 py-3.5">{extra}</div>}
+          {more && extra && <div className="rise mt-3">{extra}</div>}
         </div>
       )}
     </div>

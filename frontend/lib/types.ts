@@ -15,7 +15,7 @@ export interface InvoiceRow {
 }
 export interface CaseRow {
   id: number; version: number; priority: number; code: string; label: string; text: string; quote: string | null; extra: number; opened_real: string; opened_sim: string;
-  waiting_seconds: number; invoice: InvoiceRow | null; sender: string | null;
+  waiting_seconds: number; invoice: InvoiceRow | null; sender: string | null; actions: Action[];
 }
 export interface Check { name: string; ok: boolean; detail: string }
 export interface Reading {
