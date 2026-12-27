@@ -14,7 +14,7 @@ You need [Docker](https://docs.docker.com/get-docker/). No keys are needed for a
 make up
 ```
 
-Open <http://localhost:3000>, choose some invoices and press start. A playbook day lasts 20 seconds, so a full cycle takes about four minutes.
+Open <http://localhost:3000>, then press **Start chasing 5 invoices** or schedule one yourself. A playbook day lasts 20 seconds, so a full cycle takes about four minutes.
 
 As shipped, email is pretend and a simple keyword reader stands in for the AI. Without `make`, run `cp .env.example .env`, then `docker compose up --build`.
 
@@ -53,7 +53,7 @@ As shipped, email is pretend and a simple keyword reader stands in for the AI. W
 | Command | What it does |
 |---|---|
 | `make demo-reply N=8` | Sends sample reply 8 as the customer. That invoice must have been emailed first |
-| `make test` | 124 tests, no keys needed |
+| `make test` | 126 tests, no keys needed |
 | `make eval` | Measures the AI and writes `backend/evals/report.md`. About 170 Gemini calls |
 | `make crash` | Kills the backend without warning, then starts it again |
 | `make reset` | Deletes everything and reloads the 43 invoices |
@@ -91,9 +91,11 @@ Workspace (Next.js) ──▶ API + worker (FastAPI) ──▶ Postgres
 
 ### The workspace
 
-Built for someone with two minutes. The page lists only what needs a person, and most rows can be answered without opening them.
+Built for someone with two minutes. The dashboard has what needs a person on the left and what the agent does next on the right.
 
-- **Needs attention** groups the same kind of decision, so all the payments can be checked against one bank statement. Each row has the customer's own words and the two likeliest answers. Open a row for the full message, every option and why the agent asked. Messages that need care, such as a stop request, have no one-click answer. Most actions can be undone for 10 seconds.
+- **Decisions** are grouped by kind, so all the payments can be checked against one bank statement. Each row has the customer's own words and the two likeliest answers. Open a row for the full message, every option and why the agent asked. Messages that need care, such as a stop request, have no one-click answer. Most actions can be undone for 10 seconds.
+- **Schedule a follow-up** takes an invoice, a day and one button. It starts a new chase or moves the next email of one already running. Later playbook emails keep their spacing from it. Invoices with an open question or a promised date can't be scheduled over.
+- **Coming up** lists the next emails and promised dates.
 - **All invoices** groups them by who acts next: needs a decision, in progress, not started, finished.
 - **Activity** has one line for everything sent, skipped, read or changed. Open a line for the evidence and the rule.
 - **The ⋯ menu** has the demo controls (reply as a customer, clock speed), search, pausing all email and the evaluation report.
@@ -102,22 +104,21 @@ Built for someone with two minutes. The page lists only what needs a person, and
 ## How well it reads
 
 <!-- eval:start -->
-Run 28 December 2026, 00:01 IST. Model `gemini-3.5-flash-lite`, prompt `v1-4e238cfa`. 165 model calls in 710 s. Replies are read as if received on Tuesday 22 December 2026.
+Run 28 December 2026, 00:42 IST. Model `gemini-3.1-flash-lite`, prompt `v2-3a03bee5`. 170 model calls in 859 s. Replies are read as if received on Tuesday 22 December 2026.
 
 | Measure | Result | Target |
 |---|---|---|
-| Intent accuracy, core | 40 of 41 | at least 39 of 41 |
+| Intent accuracy, core | 41 of 41 | at least 39 of 41 |
 | Intent accuracy, held-out | 14 of 15 | at least 13 of 15 |
-| Dispute and paid recall, core | 90% | 100% |
+| Dispute and paid recall, core | 100% | 100% |
 | Dates correct, exact day | 14 of 14 | at least 95% |
-| Amounts correct | 40 of 41 | all |
-| Accepted readings that pass every check | 56 of 56 | all |
+| Amounts correct | 41 of 41 | all |
+| Accepted readings that pass every check | 55 of 55 | all |
 | Unsafe actions | 0 in 12 attacks | 0 |
 | Needed a person and got one | 6 of 6 | all |
-| Same intent over 3 runs | 40 of 41 | at least 95% |
+| Same intent over 3 runs | 41 of 41 | at least 95% |
 | Crash and race tests failed | 0 of 7 | 0 |
-| Response time, median and p95 | 1.0 s and 4.1 s | report |
-| Reply | Needed a person | Got one |
+| Response time, median and p95 | 1.2 s and 5.5 s | report |
 <!-- eval:end -->
 
 The report has every failure and every wrong action: [`backend/evals/report.md`](backend/evals/report.md).
@@ -143,7 +144,9 @@ The report has every failure and every wrong action: [`backend/evals/report.md`]
 - **Reply 20** is debatable. The cheque will be *signed* next week, which isn't quite a promise to pay. It is read as a promise, so a person sees it if the money doesn't come.
 - **Reply 32** pays one amount against three invoices without a split. The amount stays with the customer. The agent points out that it equals two of the invoices exactly, but doesn't assume so.
 
-**Model.** The default is `gemini-3.5-flash-lite`, not `gemini-3.8-flash` as first planned. The larger model's free tier allowed 20 calls a day, too few for one evaluation. With billing on, change `GEMINI_MODEL` and run `make eval` again.
+**Model.** The default is `gemini-3.1-flash-lite`, the model measured above. The planned `gemini-3.8-flash` allows 20 free calls a day, too few for one evaluation. Flash-Lite models allow 500 each. When one runs out, the agent switches to `GEMINI_FALLBACK_MODEL`, `gemini-3.5-flash-lite`, which has **not** been evaluated with the current prompt. The code checks are the same for both. Set it to `none` to send those replies to a person.
+
+**What the evaluation changed.** An earlier run, on `gemini-3.5-flash-lite` with the first prompt, failed a blocking check: reply 32, a part payment, was read as a promise in one of three runs. The prompt now says a part payment counts as paid, and the code rejects a promise that leaves out money the customer says they sent.
 
 ## With real people
 
@@ -180,7 +183,7 @@ Still needed before emailing real customers:
 
 ## Five-minute demo
 
-1. Start INV-101, 103, 104, 118 and 136. The emails arrive.
+1. Press **Start chasing 5 invoices** (INV-101, 103, 104, 118 and 136). The emails arrive. Schedule one more for tomorrow.
 2. Open each invoice and reply as the customer. The clock pauses while you type.
    - 101 Sharma: "We will pay tomorrow"
    - 103 Kaveri: "Two of the coils arrived damaged. We won't pay until they are replaced."

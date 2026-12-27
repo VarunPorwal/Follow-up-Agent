@@ -1,10 +1,11 @@
 "use client";
 import { useMemo, useState } from "react";
 import type { AppState, InvoiceRow } from "@/lib/types";
-import { api, useAppState, useData } from "@/lib/data";
-import { duration, plural, rs } from "@/lib/format";
+import { api, useAppState, useData, useSimNow } from "@/lib/data";
+import { duration, plural, rs, shortDay } from "@/lib/format";
 import { cn } from "@/lib/cn";
 import { useToast } from "./actions";
+import { DayPicker } from "./scheduler";
 import { usePanel } from "./shell";
 import { Sheet } from "./ui/sheet";
 
@@ -15,7 +16,8 @@ export function StartPanel({ onStarted, only }: { onStarted?: () => void; only?:
   const state = useAppState() as AppState | undefined;
   const waiting = useMemo(() => (data ?? []).filter((i) => i.status === "NOT_STARTED"), [data]);
   const [picked, setPicked] = useState<Set<string> | null>(only?.startsWith("INV") ? new Set([only]) : null);
-  const [speed, setSpeed] = useState<number | null>(null), [busy, setBusy] = useState(false);
+  const [speed, setSpeed] = useState<number | null>(null), [busy, setBusy] = useState(false), [on, setOn] = useState("");
+  const now = useSimNow(1000);
   const { done, failed } = useToast();
   const chosen = picked ?? new Set(SUGGESTED.filter((n) => waiting.some((i) => i.invoice_no === n)));
   const day = speed ?? state?.day_seconds ?? 20;
@@ -26,26 +28,28 @@ export function StartPanel({ onStarted, only }: { onStarted?: () => void; only?:
   const preset = (label: string, set: Set<string>) => <button type="button" className="link text-[13px]" onClick={() => setPicked(set)}>{label}</button>;
   async function start() {
     setBusy(true);
-    try { const r = await api<{ started: number }>("run/start", { invoice_nos: [...chosen], day_seconds: day }); done(`Chasing ${plural(r.started, "invoice")}. The first reminders are going out.`); onStarted?.(); } catch (e) { failed(e); } finally { setBusy(false); }
+    try { if (on) { await api("schedule", { invoice_nos: [...chosen], on }); done(`${plural(chosen.size, "reminder")} scheduled for ${shortDay(on)}.`); } else { const r = await api<{ started: number }>("run/start", { invoice_nos: [...chosen], day_seconds: day }); done(`Chasing ${plural(r.started, "invoice")}. The first reminders are going out.`); } onStarted?.(); } catch (e) { failed(e); } finally { setBusy(false); }
   }
   return (
     <div>
       <div className="mb-2 flex flex-wrap gap-x-4 gap-y-1">{preset("Suggested five", new Set(SUGGESTED))}{preset("Every invoice", new Set(waiting.map((i) => i.invoice_no)))}{preset("None", new Set())}</div>
       <ul className="max-h-[42vh] divide-y overflow-y-auto rounded-lg border bg-card">
         {waiting.map((i) => (
-          <li key={i.invoice_no}><label className={cn("grid cursor-pointer grid-cols-[1.25rem_4.5rem_1fr_auto] items-center gap-2.5 px-3 py-2 hover:bg-paper", chosen.has(i.invoice_no) && "bg-[#eaf3f4]")}>
-            <input type="checkbox" checked={chosen.has(i.invoice_no)} onChange={() => toggle(i.invoice_no)} className="size-4 accent-petrol" /><span className="font-mono text-[13px]">{i.invoice_no}</span><span className="truncate">{i.customer}</span><span>{rs(i.balance)}</span>
+          <li key={i.invoice_no}><label className={cn("grid cursor-pointer grid-cols-[1.25rem_4.5rem_1fr_auto] items-center gap-2.5 px-3 py-2 hover:bg-paper", chosen.has(i.invoice_no) && "bg-brand/8")}>
+            <input type="checkbox" checked={chosen.has(i.invoice_no)} onChange={() => toggle(i.invoice_no)} className="size-4 accent-brand" /><span className="font-mono text-[13px]">{i.invoice_no}</span><span className="truncate">{i.customer}</span><span>{rs(i.balance)}</span>
           </label></li>
         ))}
       </ul>
-      <label className="mt-4 flex flex-wrap items-center gap-2"><span className="font-medium">One day lasts</span>
+      <h3 className="mt-4 mb-2 font-medium">When should the first reminder go out?</h3>
+      {now > 0 && <DayPicker now={now} value={on} onChange={setOn} />}
+      {!on && <label className="mt-4 flex flex-wrap items-center gap-2"><span className="font-medium">One day lasts</span>
         <select value={day} onChange={(e) => setSpeed(+e.target.value)} className="field">{[...new Set([10, 20, 60, 300, 86400, state.day_seconds])].sort((a, b) => a - b).map((s) => <option key={s} value={s}>{s === 86400 ? "a real day" : duration(s)}</option>)}</select>
-      </label>
+      </label>}
       <p className="mt-3 max-w-[60ch] text-mute">
-        {chosen.size ? <>{rs(total)} across {plural(chosen.size, "invoice")}. <b className="font-medium text-ink">{plural(chosen.size, "email")} now</b>, and up to {chosen.size * 3} if nobody answers. The full playbook takes {duration(day * 11)}.{" "}
+        {chosen.size ? <>{rs(total)} across {plural(chosen.size, "invoice")}. <b className="font-medium text-ink">{plural(chosen.size, "email")} {on ? shortDay(on) : "now"}</b>, and up to {chosen.size * 3} if nobody answers. The full playbook takes {duration(day * 11)}.{" "}
           {state.mail_mode === "gmail" ? <>These are <b className="font-medium text-ink">real emails</b>, sent only to {state.customer_inbox.replace("@", "+…@")}.</> : "Emails stay inside this app."}</> : "Choose at least one invoice."}
       </p>
-      <button onClick={start} disabled={busy || !chosen.size} className="btn btn-primary mt-4 min-h-10 px-5">Start chasing {chosen.size ? plural(chosen.size, "invoice") : ""}</button>
+      <button onClick={start} disabled={busy || !chosen.size} className="btn btn-primary mt-4 min-h-10 px-5">{on ? `Schedule for ${shortDay(on)}` : `Start chasing ${chosen.size ? plural(chosen.size, "invoice") : ""}`}</button>
     </div>
   );
 }
@@ -54,7 +58,7 @@ export function StartSheet() {
   const { params, go } = usePanel();
   const v = params.get("start");
   const close = () => go({ start: null });
-  return <Sheet open={!!v} onClose={close} title="Start chasing"><div className="p-5">{v && <StartPanel only={v} onStarted={close} />}{v && <Reset onDone={close} />}</div></Sheet>;
+  return <Sheet open={!!v} onClose={close} title="Schedule follow-ups"><div className="p-5">{v && <StartPanel only={v} onStarted={close} />}{v && <Reset onDone={close} />}</div></Sheet>;
 }
 
 export function Reset({ onDone }: { onDone?: () => void }) {

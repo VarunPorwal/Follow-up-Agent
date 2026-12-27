@@ -4,7 +4,7 @@ import smtplib
 import pytest
 from sqlalchemy import select
 
-from app import db, sender
+from app import clock, db, sender
 from app.ai.client import AIUnavailable
 from app.ai.fake import FakeReader
 from app.mail import transport
@@ -202,3 +202,47 @@ def test_the_fallback_model_reads_when_the_daily_quota_is_spent(monkeypatch):
     assert asked == [cfg.gemini_model, cfg.gemini_fallback_model, cfg.gemini_fallback_model]
     limit = httpx.HTTPStatusError("", request=None, response=httpx.Response(429, text="requests per day. Please retry in 41.2s."))
     assert not client._daily_quota_spent(limit)
+
+
+def test_a_follow_up_goes_out_on_the_day_a_person_picks(w):
+    from datetime import timedelta
+
+    from fastapi.testclient import TestClient
+
+    from app.api import app
+    client, today = TestClient(app), clock_day()
+    sent = lambda: len(w.sent("INV-101"))
+    r = client.post("/api/schedule", json=dict(invoice_nos=["INV-101"], on=str(today + timedelta(days=2)))).json()
+    with db.tx() as s:
+        clock.set_clock(s, paused=True)
+    w.tick()
+    assert (w.status("INV-101"), sent(), r["scheduled"]) == ("CHASING", 0, 1)
+    w.days(3)
+    assert sent() == 1
+    client.post("/api/schedule", json=dict(invoice_nos=["INV-101"], on=str(clock_day() + timedelta(days=10))))
+    w.days(9)
+    assert sent() == 1, "the follow-up waited for its new day"
+    w.days(2)
+    assert sent() == 2
+
+
+def test_scheduling_can_be_undone_and_respects_the_rules(w):
+    from datetime import timedelta
+
+    from fastapi.testclient import TestClient
+
+    from app.api import app
+    client, today = TestClient(app), clock_day()
+    r = client.post("/api/schedule", json=dict(invoice_nos=["INV-101"], on=str(today + timedelta(days=2)))).json()
+    assert client.post(f"/api/undo/{r['undo_id']}").status_code == 200
+    assert w.status("INV-101") == "NOT_STARTED"
+    for day in (today - timedelta(days=1), today + timedelta(days=61)):
+        assert client.post("/api/schedule", json=dict(invoice_nos=["INV-101"], on=str(day))).status_code == 422
+    w.start("INV-103")
+    w.reply("INV-103", "We dispute this. 2 coils were damaged.")
+    assert client.post("/api/schedule", json=dict(invoice_nos=["INV-103"])).status_code == 422, "a dispute is settled first"
+
+
+def clock_day():
+    with db.tx() as s:
+        return clock.sim_now(s).astimezone(clock.IST).date()

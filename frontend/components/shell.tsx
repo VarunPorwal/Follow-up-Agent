@@ -43,7 +43,7 @@ function Workspace({ children }: { children: React.ReactNode }) {
         <a href="#main" className="btn fixed top-2 left-2 z-[70] -translate-y-16 focus:translate-y-0">Skip to content</a>
         <Header />
         <Notices state={state} unreachable={!!error} />
-        <main id="main" className="mx-auto max-w-[960px] px-4 pb-24 sm:px-6">{children}</main>
+        <main id="main" className="mx-auto max-w-[1180px] px-4 pb-24 sm:px-6">{children}</main>
         <InvoiceSheet />
         <ReplySheet />
         <StartSheet />
@@ -56,18 +56,18 @@ function Workspace({ children }: { children: React.ReactNode }) {
 function Header() {
   const { data: state } = useData<AppState>("state");
   const path = usePathname();
-  const tabs: [string, string, string][] = [["/", "Needs attention", "Decide"], ["/invoices", "All invoices", "Invoices"], ["/activity", "Activity", "Activity"]];
+  const tabs: [string, string, string][] = [["/", "Dashboard", "Home"], ["/invoices", "All invoices", "Invoices"], ["/activity", "Activity", "Activity"]];
   return (
-    <header className="sticky top-0 z-30 border-b bg-white">
-      <div className="mx-auto flex h-14 max-w-[960px] items-center px-4 sm:gap-x-2 sm:px-6">
+    <header className="glass sticky top-0 z-30 border-x-0 border-t-0">
+      <div className="mx-auto flex h-14 max-w-[1180px] items-center px-4 sm:gap-x-2 sm:px-6">
         <Link href="/" aria-label="Follow-Up, home" className="mr-1.5 shrink-0 sm:mr-4">
-          <span className="flex items-center gap-2.5"><span className="grid size-8 place-items-center rounded-lg bg-petrol text-white"><MailCheck size={18} /></span><b className="font-semibold max-md:hidden">Follow-Up Agent</b></span>
+          <span className="flex items-center gap-2.5"><span className="grid size-8 place-items-center rounded-lg bg-brand text-white"><MailCheck size={18} /></span><b className="font-semibold max-md:hidden">Follow-Up Agent</b></span>
         </Link>
         <nav aria-label="Pages" className="flex h-full">
           {tabs.map(([href, label, short]) => (
-            <Link key={href} href={href} aria-label={label} aria-current={path === href ? "page" : undefined} className={cn("relative flex items-center gap-1.5 px-1.5 font-medium whitespace-nowrap text-mute hover:text-ink sm:px-3", path === href && "text-ink after:absolute after:inset-x-2 after:bottom-0 after:h-[3px] after:bg-petrol sm:after:inset-x-3")}>
+            <Link key={href} href={href} aria-label={label} aria-current={path === href ? "page" : undefined} className={cn("relative flex items-center gap-1.5 px-1.5 font-medium whitespace-nowrap text-mute hover:text-ink sm:px-3", path === href && "text-ink after:absolute after:inset-x-2 after:bottom-0 after:h-[3px] after:bg-brand sm:after:inset-x-3")}>
               <span className="sm:hidden">{short}</span><span className="max-sm:hidden">{label}</span>
-              {href === "/" && !!state?.attention && <span className="min-w-5 rounded-full bg-disputed px-1.5 text-center text-xs leading-5 font-semibold text-white">{state.attention}</span>}
+              {href === "/" && !!state?.attention && <span className="min-w-5 rounded-full bg-alert px-1.5 text-center text-xs leading-5 font-semibold text-white">{state.attention}</span>}
             </Link>
           ))}
         </nav>
@@ -83,7 +83,7 @@ function Clock({ state }: { state?: AppState }) {
   if (!state || !now) return <div className="h-9 w-24" />;
   const flip = async () => { try { await api("clock", { paused: !state.paused }); done(state.paused ? "Clock running." : "Clock paused. Nothing becomes due while it's stopped."); } catch (e) { failed(e); } };
   return (
-    <button onClick={flip} aria-label={state.paused ? "Start the clock" : "Pause the clock"} title={`${longDay(now)}, ${clockTime(now)}. Simulated time.`} className={cn("flex h-10 items-center gap-1.5 rounded-full px-1.5 font-medium hover:bg-paper sm:gap-2 sm:px-3", state.paused ? "text-hold" : "text-ink")}>
+    <button onClick={flip} aria-label={state.paused ? "Start the clock" : "Pause the clock"} title={`${longDay(now)}, ${clockTime(now)}. Simulated time.`} className={cn("flex h-10 items-center gap-1.5 rounded-full px-1.5 font-medium hover:bg-white/60 sm:gap-2 sm:px-3", state.paused ? "text-hold" : "text-ink")}>
       {state.paused ? <Play size={15} fill="currentColor" /> : <Pause size={15} fill="currentColor" />}<time className="whitespace-nowrap">{shortDay(now)}</time>
     </button>
   );
@@ -95,19 +95,19 @@ function Menu({ state }: { state?: AppState }) {
   const router = useRouter();
   const { failed, done } = useToast();
   const post = (path: string, body: object, text: string) => async () => { try { await api(path, body); done(text); } catch (e) { failed(e); } };
-  const item = "flex min-h-10 cursor-pointer items-center gap-3 rounded-md px-3 outline-none data-[highlighted]:bg-[#e9f2f2]";
+  const item = "flex min-h-10 cursor-pointer items-center gap-3 rounded-md px-3 outline-none data-[highlighted]:bg-[#eceffc]";
   const M = DropdownMenu;
   return (
     <M.Root>
-      <M.Trigger aria-label="More" className="-mr-2 grid size-10 place-items-center rounded-full hover:bg-paper"><Ellipsis size={20} /></M.Trigger>
+      <M.Trigger aria-label="More" className="-mr-2 grid size-10 place-items-center rounded-full hover:bg-white/60"><Ellipsis size={20} /></M.Trigger>
       <M.Portal>
-        <M.Content align="end" sideOffset={6} className="rise z-50 w-64 rounded-lg bg-white p-1.5 text-ink shadow-[0_18px_50px_rgb(3_30_34/.3)]">
+        <M.Content align="end" sideOffset={6} className="rise z-50 w-64 glass-top rounded-lg p-1.5 text-ink">
           {state?.can_simulate && <M.Item className={item} onSelect={() => openReply()}>Reply as a customer<kbd className="ml-auto font-mono text-xs text-mute">R</kbd></M.Item>}
-          <M.Item className={item} onSelect={() => go({ start: "1" })}>Start chasing more</M.Item>
+          <M.Item className={item} onSelect={() => go({ start: "1" })}>Schedule several</M.Item>
           <M.Item className={item} onSelect={() => setTimeout(() => dispatchEvent(new Event("open-palette")), 0)}>Search<kbd className="ml-auto font-mono text-xs text-mute">⌘K</kbd></M.Item>
           <M.Sub>
             <M.SubTrigger className={item}>Clock speed<ChevronRight size={15} className="ml-auto text-mute" /></M.SubTrigger>
-            <M.Portal><M.SubContent sideOffset={4} collisionPadding={12} className="z-50 w-48 rounded-lg bg-white p-1.5 shadow-[0_18px_50px_rgb(3_30_34/.3)]">
+            <M.Portal><M.SubContent sideOffset={4} collisionPadding={12} className="z-50 w-48 glass-top rounded-lg p-1.5">
               <M.RadioGroup value={String(state?.day_seconds)} onValueChange={(v) => void post("clock", { day_seconds: +v }, "Speed changed.")()}>
                 {SPEEDS.map(([s, l]) => <M.RadioItem key={s} value={String(s)} className={cn(item, "justify-between data-[state=checked]:font-semibold")}>{l}<M.ItemIndicator><Check size={15} /></M.ItemIndicator></M.RadioItem>)}
               </M.RadioGroup>
@@ -140,7 +140,7 @@ function Notices({ state, unreachable }: { state?: AppState; unreachable: boolea
     <div role="status" className="border-b bg-card">
       {list.map((n) => (
         <div key={n.text} className={cn("px-4 sm:px-6", n.bad ? "bg-disputed-soft text-disputed" : "bg-hold-soft text-hold")}>
-          <p className="mx-auto flex max-w-[960px] flex-wrap items-center gap-2.5 py-2 font-medium">{n.bad ? <CircleAlert size={16} /> : <MailX size={16} />}{n.text}{n.action}</p>
+          <p className="mx-auto flex max-w-[1180px] flex-wrap items-center gap-2.5 py-2 font-medium">{n.bad ? <CircleAlert size={16} /> : <MailX size={16} />}{n.text}{n.action}</p>
         </div>
       ))}
     </div>
@@ -173,7 +173,7 @@ function Palette() {
     <Dialog.Root open={open} onOpenChange={setOpen}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-[60] bg-ink/25 animate-[fade_.15s_both]" />
-        <Dialog.Content aria-describedby={undefined} className="rise fixed inset-x-4 top-[12vh] z-[61] mx-auto max-w-xl overflow-hidden rounded-lg bg-card shadow-[0_24px_70px_rgb(23_33_43/.3)] outline-none">
+        <Dialog.Content aria-describedby={undefined} className="rise fixed inset-x-4 top-[12vh] z-[61] mx-auto max-w-xl overflow-hidden glass-top rounded-lg outline-none">
           <Dialog.Title className="sr-only">Search and commands</Dialog.Title>
           <Command loop>
             <Command.Input placeholder="Find an invoice or customer, or type a command" className="w-full border-b px-4 py-3.5 text-base outline-none placeholder:text-mute" />
@@ -182,9 +182,9 @@ function Palette() {
               <Command.Group heading="Commands" className={group}>
                 {state && <Command.Item className={item} onSelect={post("clock", { paused: !state.paused }, state.paused ? "Clock running." : "Clock paused.")}>{state.paused ? "Start the clock" : "Pause the clock"}</Command.Item>}
                 {state && <Command.Item className={item} onSelect={post("sending", { paused: !state.sending_paused }, state.sending_paused ? "Sending is on again." : "All sending paused.")}>{state.sending_paused ? "Turn sending on" : "Pause all sending"}</Command.Item>}
-                <Command.Item className={item} onSelect={run(() => go({ start: "1" }))}>Start chasing more invoices</Command.Item>
+                <Command.Item className={item} onSelect={run(() => go({ start: "1" }))}>Schedule several follow-ups</Command.Item>
                 <Command.Item className={item} onSelect={run(() => openReply())}>Reply as a customer</Command.Item>
-                <Command.Item className={item} onSelect={run(() => router.push("/"))}>Go to Needs attention</Command.Item>
+                <Command.Item className={item} onSelect={run(() => router.push("/"))}>Go to the dashboard</Command.Item>
                 <Command.Item className={item} onSelect={run(() => router.push("/invoices"))}>Go to All invoices</Command.Item>
                 <Command.Item className={item} onSelect={run(() => router.push("/activity"))}>Go to Activity</Command.Item>
               </Command.Group>

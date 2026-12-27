@@ -240,6 +240,21 @@ def set_lesson(lesson_id: int, body: LessonIn):
         return {"ok": True}
 
 
+class ScheduleIn(BaseModel):
+    invoice_nos: list[str] = Field(min_length=1, max_length=200)
+    on: date | None = None  # None sends it now
+
+
+@r.post("/schedule")
+def schedule(body: ScheduleIn):
+    with tx() as s:
+        if not s.scalar(select(Invoice.id).where(Invoice.status != engine.NOT_STARTED).limit(1)):
+            set_clock(s, paused=False)  # the first thing ever scheduled starts the clock, or its day would never come
+        undos = [engine.with_undo(s, inv, "Follow-up scheduled", lambda i=inv: engine.schedule(s, i, body.on))
+                 for inv in [_invoice(s, no) for no in sorted(set(body.invoice_nos))]]
+        return {"scheduled": len(undos), "undo_id": undos[0].id if len(undos) == 1 else None}
+
+
 class PaidIn(BaseModel):
     amount: int | None = None
     settle_rest: bool = False

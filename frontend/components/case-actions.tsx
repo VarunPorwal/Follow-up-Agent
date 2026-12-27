@@ -52,7 +52,7 @@ export function CaseActions({ c, onDone, extra, first = null }: { c: CaseDetail;
   const rest = c.actions.length > 2 || !!extra;
   const choice = (a: Action, i: number) => (
     <button key={a.id} disabled={busy} onClick={() => choose(a)} aria-expanded={a.needs ? openId === a.id : undefined}
-      className={cn("flex flex-col rounded-md border px-4 py-3 text-left transition-colors disabled:opacity-60", i === 0 ? "border-petrol bg-petrol text-white hover:bg-petrol-deep" : "bg-white hover:bg-paper", openId === a.id && i > 0 && "border-petrol")}>
+      className={cn("flex flex-col rounded-md border px-4 py-3 text-left transition-colors disabled:opacity-60", i === 0 ? "border-brand bg-brand text-white hover:bg-brand-deep" : "bg-white hover:bg-paper", openId === a.id && i > 0 && "border-brand")}>
       <span className="block font-semibold">{a.label}</span><span className={cn("block text-[13px]", i === 0 ? "text-white/85" : "text-mute")}>{a.effect}</span>
     </button>
   );
@@ -63,7 +63,7 @@ export function CaseActions({ c, onDone, extra, first = null }: { c: CaseDetail;
       {form(0, 2)}
       {rest && (
         <div className="mt-1.5">
-          <button onClick={() => { setMore(!more); if (more) setOpen(null); }} aria-expanded={more} className="inline-flex min-h-9 items-center gap-1.5 rounded font-medium text-petrol hover:underline">More options<ChevronDown size={16} className={cn("transition-transform", more && "rotate-180")} /></button>
+          <button onClick={() => { setMore(!more); if (more) setOpen(null); }} aria-expanded={more} className="inline-flex min-h-9 items-center gap-1.5 rounded font-medium text-brand hover:underline">More options<ChevronDown size={16} className={cn("transition-transform", more && "rotate-180")} /></button>
           {more && <div className="rise mt-2 grid gap-2.5 sm:grid-cols-2">{c.actions.slice(2).map((a, i) => choice(a, i + 2))}</div>}
           {more && form(2, 9)}
           {more && extra && <div className="rise mt-3">{extra}</div>}
@@ -103,7 +103,7 @@ export function AmountForm({ invoice, claim, group, busy, submit }: P & { invoic
   return (
     <form onSubmit={onSubmit(() => ok && submit({ amount: n, settle_rest: settle }))} className="space-y-3">
       <L label="Amount in the bank" hint={group ? "The customer gave one total for several invoices. Enter only what belongs to this one." : `Balance is ${rs(invoice.balance)}.`}>{(id) => <input id={id} autoFocus inputMode="numeric" value={amount} onChange={(e) => set(e.target.value)} aria-invalid={!!amount && !ok} className="field w-44" />}</L>
-      {ok && rest > 0 && <label className="flex items-center gap-2"><input type="checkbox" checked={settle} onChange={(e) => setSettle(e.target.checked)} className="size-4 accent-petrol" />Treat the remaining {rs(rest)} as settled{claim?.deduction === "tds" ? " (TDS)" : ""}</label>}
+      {ok && rest > 0 && <label className="flex items-center gap-2"><input type="checkbox" checked={settle} onChange={(e) => setSettle(e.target.checked)} className="size-4 accent-brand" />Treat the remaining {rs(rest)} as settled{claim?.deduction === "tds" ? " (TDS)" : ""}</label>}
       <button disabled={busy || !ok} className="btn btn-primary">{rest > 0 && !settle && ok ? `Record ${rs(n)}, ${rs(rest)} still due` : "Mark as paid"}</button>
     </form>
   );
@@ -163,7 +163,7 @@ export function CorrectReading({ invoice, messageId, onDone }: { invoice: Invoic
     <div className="rise rounded-lg border bg-card p-3.5">
       <fieldset><legend className="mb-2 font-semibold">What does the reply mean?</legend>
         <div className="grid gap-2 sm:grid-cols-2">{CHOICES.map(([v, label, effect]) => (
-          <label key={v} className={cn("cursor-pointer rounded-md border px-3 py-2 has-focus-visible:outline-2 has-focus-visible:outline-petrol", intent === v ? "border-petrol bg-[#eaf3f4]" : "hover:bg-paper")}>
+          <label key={v} className={cn("cursor-pointer rounded-md border px-3 py-2 has-focus-visible:outline-2 has-focus-visible:outline-brand", intent === v ? "border-brand bg-[#eceffc]" : "hover:bg-paper")}>
             <input type="radio" name={name} value={v} checked={intent === v} onChange={() => setIntent(v)} className="sr-only" /><span className="block font-medium">{label}</span><span className="text-[13px] text-mute">{effect}</span>
           </label>))}</div>
       </fieldset>

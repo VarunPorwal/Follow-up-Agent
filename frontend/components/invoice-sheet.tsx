@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { ChevronDown } from "lucide-react";
 import type { InvoiceDetail } from "@/lib/types";
 import { api, useData } from "@/lib/data";
@@ -9,6 +10,7 @@ import { AmountForm, CorrectReading, NoteForm } from "./case-actions";
 import { Fold } from "./worklist";
 import { Conversation } from "./conversation";
 import { EventList } from "./events";
+import { canSchedule } from "./scheduler";
 import { usePanel } from "./shell";
 import { StatusChip } from "./status";
 import { Steps } from "./steps";
@@ -32,7 +34,8 @@ export function InvoiceSheet() {
 
 function Story({ d }: { d: InvoiceDetail }) {
   const i = d.invoice;
-  const { openInvoice, openReply, go } = usePanel();
+  const { openInvoice, openReply } = usePanel();
+  const router = useRouter();
   const { done, failed } = useToast();
   const [form, setForm] = useState<"paid" | "call" | null>(null), [busy, setBusy] = useState(false), [more, setMore] = useState(false), [tab, setTab] = useState<"talk" | "log">("talk");
   const finished = i.status === "PAID" || i.status === "CLOSED";
@@ -51,7 +54,7 @@ function Story({ d }: { d: InvoiceDetail }) {
       <p className="mt-2 text-mute">Next: <span className="text-ink">{i.next.text}{i.next.at && `, ${shortDay(i.next.at)}`}</span></p>
       <div className="mt-4 flex flex-wrap gap-2">
         {i.case && <button className="btn btn-primary" onClick={() => { location.assign(`/?case=${i.case!.id}`); }}>Decide: {i.case.label}</button>}
-        {i.status === "NOT_STARTED" && <button className="btn btn-primary" onClick={() => go({ start: i.invoice_no, invoice: null })}>Start chasing</button>}
+        {canSchedule(i) && <button className="btn btn-primary" onClick={() => router.push(`/?plan=${i.invoice_no}`)}>Schedule follow-up</button>}
         {d.conversation.some((c) => c.kind === "email") && <button className="btn" onClick={() => openReply(i.invoice_no)}>Reply as {i.contact_name.split(" ")[0]}</button>}
         <button className="btn" aria-expanded={more} onClick={() => { setMore(!more); setForm(null); }}>More<ChevronDown size={15} className={cn("transition-transform", more && "rotate-180")} /></button>
       </div>
@@ -59,13 +62,13 @@ function Story({ d }: { d: InvoiceDetail }) {
         {!finished && <button className="btn" aria-expanded={form === "paid"} onClick={() => setForm(form === "paid" ? null : "paid")}>Mark as paid</button>}
         <button className="btn" aria-expanded={form === "call"} onClick={() => setForm(form === "call" ? null : "call")}>Log a call</button>
       </div>}
-      {form && <div className="rise mt-3 rounded-lg border bg-[#f6fafb] p-3.5">{form === "paid" ? <AmountForm invoice={i} busy={busy} submit={send("mark-paid", `${i.invoice_no}: payment recorded.`)} /> : <NoteForm busy={busy} label="Save the call" field="What was said?" submit={send("log-call", "Call logged.")} />}</div>}
+      {form && <div className="rise mt-3 rounded-lg border bg-[#f7f7fd] p-3.5">{form === "paid" ? <AmountForm invoice={i} busy={busy} submit={send("mark-paid", `${i.invoice_no}: payment recorded.`)} /> : <NoteForm busy={busy} label="Save the call" field="What was said?" submit={send("log-call", "Call logged.")} />}</div>}
       {d.siblings.length > 0 && (
         <Fold label={`${d.siblings.length} more from ${i.customer}`} className="mt-3"><div className="mt-1 flex flex-wrap items-center gap-2">{d.siblings.map((s) => <button key={s.invoice_no} onClick={() => openInvoice(s.invoice_no)} className="flex items-center gap-1.5 rounded-md border bg-card py-1 pr-1 pl-2.5 hover:bg-paper"><span className="font-mono text-[13px]">{s.invoice_no}</span><StatusChip status={s.status} /></button>)}</div></Fold>
       )}
       {i.track.length > 0 && <Fold label="Timeline" className="mt-1"><div className="mt-1 max-w-md"><Steps invoice={i} /></div></Fold>}
       <div role="tablist" className="mt-6 mb-3 flex gap-5 border-b">
-        {([["talk", "Conversation"], ["log", "Activity"]] as const).map(([v, l]) => <button key={v} role="tab" aria-selected={tab === v} onClick={() => setTab(v)} className={cn("-mb-px border-b-[3px] border-transparent pb-2 font-medium text-mute", tab === v && "border-marker text-ink")}>{l}</button>)}
+        {([["talk", "Conversation"], ["log", "Activity"]] as const).map(([v, l]) => <button key={v} role="tab" aria-selected={tab === v} onClick={() => setTab(v)} className={cn("-mb-px border-b-[3px] border-transparent pb-2 font-medium text-mute", tab === v && "border-brand text-ink")}>{l}</button>)}
       </div>
       {tab === "talk" ? <Conversation items={d.conversation} footer={(m) => !finished && m.mail_kind === "reply" && m.status === "PROCESSED" && <div className="mt-2.5"><CorrectReading invoice={i} messageId={m.id} onDone={() => {}} /></div>} /> : <EventList events={d.events} />}
     </div>

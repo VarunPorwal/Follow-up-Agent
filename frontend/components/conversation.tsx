@@ -27,7 +27,7 @@ export function readingSummary(r: Reading): string {
 const Row = ({ name, children, last }: { name: string; children: React.ReactNode; last?: boolean }) => (
   <li className="relative grid grid-cols-[6.5rem_1fr] gap-3 pb-3 pl-5">
     {!last && <i aria-hidden className="absolute top-3 bottom-[-4px] left-[4px] w-px bg-line" />}
-    <i aria-hidden className="absolute top-[7px] left-0 size-[9px] rounded-full bg-petrol" />
+    <i aria-hidden className="absolute top-[7px] left-0 size-[9px] rounded-full bg-brand" />
     <span className="font-medium">{name}</span><div className="min-w-0">{children}</div>
   </li>
 );
@@ -93,7 +93,7 @@ function Reply({ m, children }: { m: ReplyItem; children?: React.ReactNode }) {
       </header>
       <p className="mt-2 max-w-[62ch] font-serif text-[15px] leading-relaxed break-words whitespace-pre-wrap"><Marked text={m.clean_text || m.text || "(no text)"} evidence={m.reading?.evidence} /></p>
       {m.attachments.length > 0 && <p className="mt-2 flex items-center gap-1.5 text-[13px] text-mute"><Paperclip size={13} />Attachment not read: {m.attachments.join(", ")}</p>}
-      {m.status === "NEW" ? <p className="mt-3 text-[13px] font-medium text-petrol">Reading this now</p> : <ReadingTrace m={m} />}
+      {m.status === "NEW" ? <p className="mt-3 text-[13px] font-medium text-brand">Reading this now</p> : <ReadingTrace m={m} />}
       {children}
     </article>
   );

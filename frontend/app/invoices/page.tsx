@@ -10,8 +10,8 @@ import { StatusChip, WITH_PERSON } from "@/components/status";
 
 /** Four piles. The two that matter now are open, the others say how much is in them. */
 const PILES: { name: string; has: Status[]; bar: string; open?: boolean }[] = [
-  { name: "Needs a decision", has: WITH_PERSON, bar: "bg-disputed", open: true }, { name: "In progress", has: ["CHASING", "PROMISED"], bar: "bg-petrol", open: true },
-  { name: "Not started", has: ["NOT_STARTED"], bar: "bg-[#b9c6cb]" }, { name: "Finished", has: ["PAID", "CLOSED"], bar: "bg-paid" },
+  { name: "Needs a decision", has: WITH_PERSON, bar: "bg-disputed", open: true }, { name: "In progress", has: ["CHASING", "PROMISED"], bar: "bg-brand", open: true },
+  { name: "Not started", has: ["NOT_STARTED"], bar: "bg-[#bcc1dc]" }, { name: "Finished", has: ["PAID", "CLOSED"], bar: "bg-paid" },
 ];
 
 export default function Invoices() {
@@ -35,13 +35,13 @@ export default function Invoices() {
         {piles.map((p) => {
           const shown = !!words.length || (open[p.name] ?? (p.open || quiet));
           return (
-            <section key={p.name} className="mt-3 rounded-lg border bg-white px-4">
-              <button onClick={() => setOpen({ ...open, [p.name]: !shown })} aria-expanded={shown} className="flex min-h-14 w-full items-center gap-2.5 text-left">
+            <section key={p.name} className="glass mt-3 rounded-lg px-2.5">
+              <button onClick={() => setOpen({ ...open, [p.name]: !shown })} aria-expanded={shown} className="flex min-h-13 w-full px-2.5 items-center gap-2.5 text-left">
                 <i aria-hidden className={cn("size-3 rounded-[2px]", p.bar)} /><h2 className="text-lg font-semibold tracking-tight">{p.name}</h2><span className="text-lg text-mute">{p.list.length}</span>
                 <span className="ml-auto text-mute">{p.name !== "Finished" && rs(p.sum)}</span><ChevronDown size={18} className={cn("text-mute transition-transform", shown && "rotate-180")} />
               </button>
-              {shown && <div className="rise pb-4">
-                <ul>{p.list.map((i) => <Row key={i.invoice_no} i={i} />)}</ul>
+              {shown && <div className="rise pb-2.5">
+                <ul className="pane px-3">{p.list.map((i) => <Row key={i.invoice_no} i={i} />)}</ul>
                 {p.name === "Not started" && <button className="btn btn-primary mt-4" onClick={() => go({ start: "1" })}>Start chasing</button>}
               </div>}
             </section>
@@ -57,7 +57,7 @@ function Row({ i }: { i: InvoiceRow }) {
   const { openInvoice } = usePanel();
   return (
     <li className="border-t first:border-t-0">
-      <button onClick={() => openInvoice(i.invoice_no)} className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 px-1 py-2.5 text-left hover:bg-[#eef5f5] sm:grid-cols-[5rem_minmax(0,1fr)_14rem_8rem]">
+      <button onClick={() => openInvoice(i.invoice_no)} className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 px-1 py-2.5 text-left hover:bg-brand/5 sm:grid-cols-[5rem_minmax(0,1fr)_14rem_8rem]">
         <span className="text-mute max-sm:hidden">{i.invoice_no}</span><span className="truncate font-medium">{i.customer}</span>
         <span className="truncate max-sm:order-3 max-sm:col-span-2">{i.case ? <span className="font-medium text-disputed">{i.case.label}</span> : i.status === "NOT_STARTED" ? null : i.next.at ? <span className="text-mute">{i.status === "PROMISED" ? "Payment promised" : i.next.text}, {shortDay(i.next.at)}</span> : <StatusChip status={i.status} />}</span>
         <span className="text-right font-medium">{rs(i.balance)}</span>

@@ -1,13 +1,13 @@
 """The rules. AI output never reaches this file unchecked, and only this file changes an invoice's status."""
 from dataclasses import dataclass, field
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .clock import IST, real_now, sim_now
 from .config import get_settings
-from .models import Case, Customer, Event, Invoice, Message, Promise, UndoEntry
+from .models import Case, Customer, Event, Invoice, Message, Outbox, Promise, UndoEntry
 from .text import playbook, rs, short_date
 
 NOT_STARTED, CHASING, PROMISED, DISPUTED, AWAITING, ON_HOLD, NO_RESPONSE, PAID, CLOSED = (
@@ -128,11 +128,35 @@ def last_step() -> int:
     return max(playbook())
 
 
-def start_chasing(s: Session, inv: Invoice, actor: str = "person"):
+def start_chasing(s: Session, inv: Invoice, actor: str = "person", at: datetime | None = None):
     now = sim_now(s)
-    transition(s, inv, CHASING, actor=actor, type="chase_started", reason="Chasing started. The first reminder is due now.",
+    at = at or now
+    when = "is due now" if at <= now else f"goes out {short_date(at.date())}"
+    transition(s, inv, CHASING, actor=actor, type="chase_started", reason=f"Chasing started. The first reminder {when}.",
                rule="The playbook counts from the day chasing starts")
-    inv.round, inv.next_step, inv.next_action_at, inv.chase_started_at, inv.replied = 1, 1, now, now, False
+    inv.round, inv.next_step, inv.next_action_at, inv.chase_started_at, inv.replied = 1, 1, at, at, False
+
+
+def schedule(s: Session, inv: Invoice, on: date | None):
+    """A person picks the day the next email goes out. The later playbook steps keep their spacing from it."""
+    now = sim_now(s)
+    today = now.astimezone(IST).date()
+    if on and not today <= on <= today + timedelta(days=60):
+        raise RuleError("Choose a day from today to 60 days from now.")
+    at = now if on is None or on == today else datetime.combine(on, time(10), IST)
+    inv = lock_invoice(s, inv.id)
+    if inv.status not in (NOT_STARTED, CHASING):
+        raise RuleError(f"{inv.invoice_no} is {STATUS_LABEL[inv.status].lower()}, so no follow-up can be scheduled.")
+    if s.scalar(select(Outbox.id).where(Outbox.invoice_id == inv.id, Outbox.status == "SENDING")):
+        raise RuleError("An email for this invoice is going out right now. Try again in a moment.")
+    if inv.status == NOT_STARTED:
+        start_chasing(s, inv, at=at)
+        return
+    if not inv.next_step:
+        inv.round, inv.next_step, _ = resume_plan(s, inv)
+    inv.next_action_at = at
+    log(s, "person_action", f"{playbook()[inv.next_step]['name']} {'moved to ' + short_date(at.date()) if at > now else 'is going out now'}.", inv=inv, actor="person",
+        before=inv.status, after=inv.status, rule="A person can move the next email. Later ones keep their spacing")
 
 
 def resume_plan(s: Session, inv: Invoice) -> tuple[int, int, datetime]:

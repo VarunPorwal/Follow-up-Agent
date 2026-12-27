@@ -1,8 +1,8 @@
 "use client";
-import { useMemo, useState } from "react";
-import { ChevronDown } from "lucide-react";
+import { useState } from "react";
+import { Check, ChevronDown } from "lucide-react";
 import type { Action, AppState, CaseDetail, CaseRow, InvoiceRow, ReplyItem } from "@/lib/types";
-import { api, useData, useSimNow } from "@/lib/data";
+import { api, useData } from "@/lib/data";
 import { cn } from "@/lib/cn";
 import { plural, rs, shortDay } from "@/lib/format";
 import { useToast } from "./actions";
@@ -25,7 +25,7 @@ export function Fold({ label, children, className }: { label: React.ReactNode; c
   const [open, set] = useState(false);
   return (
     <div className={className}>
-      <button onClick={() => set(!open)} aria-expanded={open} className="inline-flex min-h-9 items-center gap-1.5 rounded font-medium text-petrol hover:underline">{label}<ChevronDown size={16} className={cn("transition-transform", open && "rotate-180")} /></button>
+      <button onClick={() => set(!open)} aria-expanded={open} className="inline-flex min-h-9 items-center gap-1.5 rounded font-medium text-brand hover:underline">{label}<ChevronDown size={16} className={cn("transition-transform", open && "rotate-180")} /></button>
       {open && <div className="rise">{children}</div>}
     </div>
   );
@@ -44,18 +44,15 @@ export function grouped(cases: CaseRow[]) {
   return GROUPS.map(([name, codes]) => ({ name, list: cases.filter((c) => (codes.length ? codes.includes(c.code) : !known.includes(c.code))).sort((a, b) => who(a) - who(b)) })).filter((g) => g.list.length);
 }
 
-export function Worklist({ cases, state, openId, open }: { cases: CaseRow[]; state: AppState; openId: number | null; open: (id: number | null) => void }) {
+export function Worklist({ cases, openId, open }: { cases: CaseRow[]; openId: number | null; open: (id: number | null) => void }) {
   const [first, setFirst] = useState<string | null>(null);
   const groups = grouped(cases), order = groups.flatMap((g) => g.list);
-  const running = state.counts.CHASING + state.counts.PROMISED;
   return (
     <>
-      <h1 className="text-2xl font-semibold tracking-tight sm:text-[28px]">{plural(cases.length, "invoice")} {cases.length === 1 ? "needs" : "need"} your decision</h1>
-      <p className="mt-1.5 text-[15px] text-mute">{rs(cases.reduce((s, c) => s + (c.invoice?.balance ?? 0), 0))} waiting on you.{running > 0 && ` The agent is following up on ${running} more.`}</p>
       {groups.map((g) => (
-        <section key={g.name} className="mt-6">
-          <h2 className="mb-2 font-semibold">{g.name} <span className="font-normal text-mute">{g.list.length}</span></h2>
-          <ul data-queue className="divide-y overflow-hidden rounded-lg border bg-white">
+        <section key={g.name} className="glass rounded-lg p-2 sm:p-2.5">
+          <h2 className="px-2.5 pt-1 pb-2 font-semibold">{g.name} <span className="font-normal text-mute">{g.list.length}</span></h2>
+          <ul data-queue className="space-y-1.5">
             {g.list.map((c) => (
               <Row key={c.id} c={c} open={openId === c.id} first={openId === c.id ? first : null}
                 toggle={(action) => { setFirst(action ?? null); open(openId === c.id && !action ? null : c.id); }}
@@ -72,7 +69,7 @@ function Row({ c, open, first, toggle, onDone }: { c: CaseRow; open: boolean; fi
   const { run, busy } = useAct(c, onDone);
   const choose = (a: Action) => (a.needs ? toggle(a.id) : void run(a));
   return (
-    <li className={cn(open && "shadow-[inset_3px_0_0_var(--color-petrol)]")}>
+    <li className={cn("pane", open && "pane-up")}>
       <div className="grid items-center gap-x-5 gap-y-3 px-4 py-3.5 max-md:grid-cols-[minmax(0,1fr)] sm:px-5 md:grid-cols-[minmax(0,1fr)_auto]">
         <button onClick={() => toggle()} aria-expanded={open} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 text-left">
           <span className="min-w-0">
@@ -137,42 +134,31 @@ export function FirstRun({ state }: { state: AppState }) {
   }
   return (
     <>
-      <h1 className="text-3xl leading-tight font-semibold tracking-tight sm:text-4xl">{rs(state.outstanding)} is overdue.</h1>
-      <p className="mt-4 mb-8 text-[17px] text-mute">The agent sends reminders and reads the replies. You make the decisions.</p>
-      <div className="rounded-lg border bg-white p-6 sm:p-8">
+      <div className="glass rounded-lg p-2.5"><div className="pane pane-up px-6 py-6 sm:px-8">
         <p className="text-mute">To {first?.contact_name ?? "Rakesh Sharma"}, {first?.customer ?? "Sharma Traders"}</p>
-        <p className="mt-5 font-serif text-[20px] leading-relaxed sm:text-[23px]">This is a friendly reminder that invoice {first?.invoice_no ?? "INV-101"}{first && <> for {rs(first.balance)}</>} is still outstanding. <mark className="marked marked-in">Could you please share the expected payment date?</mark></p>
-      </div>
+        <p className="mt-3 font-serif text-[19px] leading-relaxed sm:text-[21px]">This is a friendly reminder that invoice {first?.invoice_no ?? "INV-101"}{first && <> for {rs(first.balance)}</>} is still outstanding. <mark className="marked marked-in">Could you please share the expected payment date?</mark></p>
+      </div></div>
       <div className="mt-6 flex flex-wrap items-center gap-3">
         <button onClick={start} disabled={busy} className="btn btn-primary min-h-12 px-6 text-base">Start chasing 5 invoices</button>
-        <button onClick={() => go({ start: "1" })} className="btn min-h-12 px-5 text-base">Choose which ones</button>
+        <button onClick={() => go({ start: "1" })} className="btn min-h-12 px-5 text-base">Choose others</button>
       </div>
       <p className="mt-3 text-mute">{state.mail_mode === "gmail" ? `Sends 5 real emails, only to ${state.customer_inbox.replace("@", "+…@")}.` : "Test mode. No email leaves this app."}</p>
       <Fold label="How replies are handled" className="mt-4">
-        <dl className="mt-2 grid gap-x-10 gap-y-5 rounded-lg border bg-white p-6 sm:grid-cols-2">{ANSWERS.map(([q, a]) => <div key={q}><dt className="font-serif text-[17px]"><mark className="marked">{q}</mark></dt><dd className="mt-0.5 text-mute">{a}</dd></div>)}</dl>
+        <dl className="mt-2 grid gap-x-10 gap-y-5 pane p-6 sm:grid-cols-2">{ANSWERS.map(([q, a]) => <div key={q}><dt className="font-serif text-[17px]"><mark className="marked">{q}</mark></dt><dd className="mt-0.5 text-mute">{a}</dd></div>)}</dl>
       </Fold>
     </>
   );
 }
 
 export function AllClear({ state }: { state: AppState }) {
-  const { data } = useData<InvoiceRow[]>("invoices");
-  const { openInvoice, openReply } = usePanel();
-  const now = useSimNow(1000);
-  const next = useMemo(() => (data ?? []).filter((i) => i.next.at).sort((a, b) => a.next.at!.localeCompare(b.next.at!)).slice(0, 6), [data]);
-  const away = (at: string) => { const d = (Date.parse(at) - now) / 86400_000; return d < 0.05 ? "Now" : d < 1 ? `In ${Math.max(1, Math.round(d * 24))} h` : `In ${plural(Math.round(d), "day")}`; };
-  const words = (i: InvoiceRow) => (i.next.text === "Payment promised" ? `${i.customer} promised to pay` : i.next.text === "Hand to a person" ? `${i.customer} needs a decision` : `${i.next.text} to ${i.customer}`);
+  const { openReply } = usePanel();
+  const running = state.counts.CHASING + state.counts.PROMISED;
   return (
-    <>
-      <h1 className="text-2xl font-semibold tracking-tight sm:text-[28px]">Nothing needs your decision</h1>
-      <p className="mt-1.5 text-[15px] text-mute">{next.length ? "The agent is following up. You\u2019ll see a reply here as soon as one needs you." : "Nothing else is scheduled."}{state.paused && " The clock is paused."}</p>
-      {next.length > 0 && now > 0 && (
-        <section className="mt-6 rounded-lg border bg-white">
-          <h2 className="border-b px-5 py-3 font-semibold">Coming up</h2>
-          <ul className="divide-y">{next.slice(0, 4).map((i) => <li key={i.invoice_no}><button onClick={() => openInvoice(i.invoice_no)} className="grid w-full grid-cols-[1fr_auto] gap-3 px-5 py-3 text-left hover:bg-paper"><span>{words(i)}</span><span className="text-mute">{away(i.next.at!)}</span></button></li>)}</ul>
-        </section>
-      )}
-      {state.can_simulate && next.length > 0 && <button className="btn mt-5" onClick={() => openReply()}>Reply as a customer</button>}
-    </>
+    <section className="glass rounded-lg p-2.5"><div className="pane pane-up px-6 py-12 text-center">
+      <span className="mx-auto grid size-11 place-items-center rounded-full bg-paid-soft text-paid"><Check size={22} /></span>
+      <h2 className="mt-3 text-xl font-semibold tracking-tight">Nothing needs your decision</h2>
+      <p className="mx-auto mt-1 max-w-[44ch] text-mute">{running ? `The agent is following up on ${plural(running, "invoice")}. Replies that need you appear here.` : "Schedule a follow-up to start."}{state.paused && " The clock is paused."}</p>
+      {state.can_simulate && running > 0 && <button className="btn mt-5" onClick={() => openReply()}>Reply as a customer</button>}
+    </div></section>
   );
 }
