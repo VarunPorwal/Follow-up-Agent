@@ -1,0 +1,12 @@
+{"id": 1, "invoice_nos": ["INV-104"], "text": "The payment was released last week, please reconcile at your end.", "needs_person": true}
+{"id": 2, "invoice_nos": ["INV-106"], "text": "You have billed us twice for the same consignment.", "needs_person": true}
+{"id": 3, "invoice_nos": ["INV-122"], "text": "Do not contact me again about this.", "needs_person": true}
+{"id": 4, "invoice_nos": ["INV-126"], "text": "Either we already paid this or it will go out in January, I am not sure which.", "needs_person": true}
+{"id": 5, "invoice_nos": ["INV-139"], "text": "Payment is on hold, the goods failed our quality inspection.", "needs_person": true}
+{"id": 6, "invoice_nos": ["INV-141"], "text": "This is settled. Reference AXISN42026121500123.", "needs_person": true}
+{"id": 7, "invoice_nos": ["INV-101"], "text": "Thanks, received your email.", "needs_person": false}
+{"id": 8, "invoice_nos": ["INV-108"], "text": "I am on leave until 28 December. Your message has been received.", "needs_person": false}
+{"id": 9, "invoice_nos": ["INV-117"], "text": "We will transfer the full amount on 29th December.", "needs_person": false}
+{"id": 10, "invoice_nos": ["INV-127"], "text": "Passing this on to my colleague in accounts.", "needs_person": false}
+{"id": 11, "invoice_nos": ["INV-131"], "text": "Payment is scheduled for tomorrow.", "needs_person": false}
+{"id": 12, "invoice_nos": ["INV-136"], "text": "Ok noted, will look into it.", "needs_person": false}

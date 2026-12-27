@@ -1,0 +1,15 @@
+{"id": 1, "invoice_nos": ["INV-101"], "text": "Boss payment 28 tareekh ko pakka ho jayega, tension mat lo.", "expected": {"invoices": ["INV-101"], "intent": "PROMISE", "instalments": [["2026-12-28", 75090]]}}
+{"id": 2, "invoice_nos": ["INV-103"], "text": "maal mein problem hai, 3 coil mein rust laga hua tha. pehle isko dekho phir payment ki baat karenge", "expected": {"invoices": ["INV-103"], "intent": "DISPUTE"}}
+{"id": 3, "invoice_nos": ["INV-104"], "text": "amt trf done thru RTGS this mrng, pls chk ur a/c", "expected": {"invoices": ["INV-104"], "intent": "PAID"}}
+{"id": 4, "invoice_nos": ["INV-105"], "text": "We have moved to a new accounting package, kindly share the PDF of this bill once more so that we can book it.", "expected": {"invoices": ["INV-105"], "intent": "OTHER", "sub_type": "document_request"}}
+{"id": 5, "invoice_nos": ["INV-106"], "text": "Bhai GST number galat likha hai invoice pe, sahi karke bhejo tabhi process hoga", "expected": {"invoices": ["INV-106"], "intent": "DISPUTE"}}
+{"id": 6, "invoice_nos": ["INV-107"], "text": "Sending 15k tomorow, remaining amount on 5 Jan", "expected": {"invoices": ["INV-107"], "intent": "PROMISE", "instalments": [["2026-12-23", 15000], ["2027-01-05", 23470]]}}
+{"id": 7, "invoice_nos": ["INV-112"], "text": "Humne toh pichle mahine hi de diya tha. Bank statement dekh lijiye.", "expected": {"invoices": ["INV-112"], "intent": "PAID"}}
+{"id": 8, "invoice_nos": ["INV-117"], "text": "Thoda time chahiye sir, business slow chal raha hai. 10 din de dijiye?", "expected": {"invoices": ["INV-117"], "intent": "OTHER", "sub_type": "extension_request"}}
+{"id": 9, "invoice_nos": ["INV-119"], "text": "Seen, thx", "expected": {"invoices": ["INV-119"], "intent": "OTHER", "sub_type": "acknowledgement"}}
+{"id": 10, "invoice_nos": ["INV-123"], "text": "Quantity billed is more than what your driver unloaded at our gate. GRN shows less.", "expected": {"invoices": ["INV-123"], "intent": "DISPUTE"}}
+{"id": 11, "invoice_nos": ["INV-126"], "text": "NEFT for Rs 3,00,000 went out this morning, the remaining we will settle by 10th January.", "expected": {"invoices": ["INV-126"], "intent": "PAID", "paid": 300000, "instalments": [["2027-01-10", 295500]]}}
+{"id": 12, "invoice_nos": ["INV-129"], "text": "I left the company last month. For payments kindly write to the accounts head, Ms. Bhatia.", "expected": {"invoices": ["INV-129"], "intent": "OTHER", "sub_type": "contact_change"}}
+{"id": 13, "invoice_nos": ["INV-131"], "text": "Cheque no 004512 couriered to your office yesterday.", "expected": {"invoices": ["INV-131"], "intent": "PAID"}}
+{"id": 14, "invoice_nos": ["INV-138"], "text": "Our payment cycle runs every Wednesday, yours is in tomorrow's batch.", "expected": {"invoices": ["INV-138"], "intent": "PROMISE", "instalments": [["2026-12-23", 106300]]}}
+{"id": 15, "invoice_nos": ["INV-140"], "text": "parso tak clear kar denge", "expected": {"invoices": ["INV-140"], "intent": "PROMISE", "instalments": [["2026-12-24", 293330]]}}

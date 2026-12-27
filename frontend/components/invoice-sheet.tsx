@@ -1,0 +1,68 @@
+"use client";
+import { useEffect, useState } from "react";
+import type { InvoiceDetail } from "@/lib/types";
+import { api, useData } from "@/lib/data";
+import { fullDay, plural, rs, shortDay } from "@/lib/format";
+import { cn } from "@/lib/cn";
+import { AmountForm, CorrectReading, NoteForm } from "./case-actions";
+import { Conversation } from "./conversation";
+import { EventList } from "./events";
+import { usePanel } from "./shell";
+import { StatusChip } from "./status";
+import { Track, TrackAxis, TrackClock } from "./track";
+import { Sheet } from "./ui/sheet";
+import { useToast } from "./actions";
+
+/** One invoice's full story, reachable from anywhere through ?invoice=. */
+export function InvoiceSheet() {
+  const { params, go } = usePanel();
+  const no = params.get("invoice");
+  const [shown, setShown] = useState(no);
+  useEffect(() => { if (no) setShown(no); }, [no]);
+  const { data } = useData<InvoiceDetail>(no ? `invoices/${encodeURIComponent(no)}` : null);
+  const i = data?.invoice.invoice_no === no ? data.invoice : undefined;
+  return (
+    <Sheet wide open={!!no} onClose={() => go({ invoice: null })} title={i ? `${i.customer}` : shown ?? ""} description={i ? `${i.invoice_no}, sent ${data!.invoice_date} to ${i.contact_name}` : undefined}>
+      {i && data ? <Story key={i.invoice_no} d={data} /> : <p className="p-6 text-mute">Loading</p>}
+    </Sheet>
+  );
+}
+
+function Story({ d }: { d: InvoiceDetail }) {
+  const i = d.invoice;
+  const { openInvoice, openReply, go } = usePanel();
+  const { done, failed } = useToast();
+  const [form, setForm] = useState<"paid" | "call" | null>(null), [busy, setBusy] = useState(false), [tab, setTab] = useState<"talk" | "log">("talk");
+  const finished = i.status === "PAID" || i.status === "CLOSED";
+  const send = (path: string, text: string) => async (body: object) => {
+    setBusy(true);
+    try { const r = await api<{ undo_id?: number }>(`invoices/${i.invoice_no}/${path}`, body); done(text, r.undo_id); setForm(null); } catch (e) { failed(e); } finally { setBusy(false); }
+  };
+  return (
+    <div className="px-5 pt-4 pb-12">
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <span className="text-2xl font-semibold tracking-tight">{rs(i.balance)}</span><StatusChip status={i.status} className="self-center" />
+        <span className="text-mute">due {fullDay(i.due_date)}, {plural(i.days_overdue, "day")} late</span>
+      </div>
+      {i.received > 0 && <p className="mt-0.5 text-mute">{rs(i.received)} of {rs(i.amount)} received.</p>}
+      {i.closing_note && <p className="mt-1">Closed with the note: “{i.closing_note}”</p>}
+      <TrackClock day={46} className="mt-4 rounded-md border"><TrackAxis day={46} /><Track invoice={i} day={46} className="h-14 border-t" /></TrackClock>
+      <p className="mt-2 text-mute">Next: <span className="text-ink">{i.next.text}{i.next.at && `, ${shortDay(i.next.at)}`}</span></p>
+      <div className="mt-4 flex flex-wrap gap-2">
+        {i.case && <button className="btn btn-primary" onClick={() => { location.assign(`/?case=${i.case!.id}`); }}>Decide: {i.case.label}</button>}
+        {i.status === "NOT_STARTED" && <button className="btn btn-primary" onClick={() => go({ start: i.invoice_no, invoice: null })}>Start chasing</button>}
+        {!finished && <button className="btn" aria-expanded={form === "paid"} onClick={() => setForm(form === "paid" ? null : "paid")}>Mark as paid</button>}
+        <button className="btn" aria-expanded={form === "call"} onClick={() => setForm(form === "call" ? null : "call")}>Log a call</button>
+        {d.conversation.some((c) => c.kind === "email") && <button className="btn" onClick={() => openReply(i.invoice_no)}>Reply as {i.contact_name.split(" ")[0]}</button>}
+      </div>
+      {form && <div className="rise mt-3 rounded-lg border bg-[#f6fafb] p-3.5">{form === "paid" ? <AmountForm invoice={i} busy={busy} submit={send("mark-paid", `${i.invoice_no}: payment recorded.`)} /> : <NoteForm busy={busy} label="Save the call" field="What was said?" submit={send("log-call", "Call logged.")} />}</div>}
+      {d.siblings.length > 0 && (
+        <div className="mt-5 flex flex-wrap items-center gap-2"><span className="text-mute">Also from {i.customer}:</span>{d.siblings.map((s) => <button key={s.invoice_no} onClick={() => openInvoice(s.invoice_no)} className="flex items-center gap-1.5 rounded-md border bg-card py-1 pr-1 pl-2.5 hover:bg-paper"><span className="font-mono text-[13px]">{s.invoice_no}</span><StatusChip status={s.status} /></button>)}</div>
+      )}
+      <div role="tablist" className="mt-6 mb-3 flex gap-5 border-b">
+        {([["talk", "Conversation"], ["log", "Everything that happened"]] as const).map(([v, l]) => <button key={v} role="tab" aria-selected={tab === v} onClick={() => setTab(v)} className={cn("-mb-px border-b-[3px] border-transparent pb-2 font-medium text-mute", tab === v && "border-marker text-ink")}>{l}</button>)}
+      </div>
+      {tab === "talk" ? <Conversation items={d.conversation} footer={(m) => !finished && m.mail_kind === "reply" && m.status === "PROCESSED" && <div className="mt-2.5"><CorrectReading invoice={i} messageId={m.id} onDone={() => {}} /></div>} /> : <EventList events={d.events} />}
+    </div>
+  );
+}

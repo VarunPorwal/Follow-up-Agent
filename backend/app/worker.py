@@ -1,0 +1,149 @@
+"""The loop. It is the only thing that sends email, and a lease makes sure only one copy runs."""
+import logging
+import os
+import secrets
+import threading
+import time
+from datetime import timedelta
+
+from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert
+
+from .clock import real_now, system
+from .config import get_settings
+from .db import tx
+from .engine import check_finished_playbooks, check_promises
+from .mail.transport import NotSent, transport
+from .models import Message, WorkerLease
+from .pipeline import give_up, process, store
+from .sender import due_invoices, recover, send_one
+
+logger = logging.getLogger("worker")
+
+
+class Worker:
+    def __init__(self, mailbox=None, ai=None):
+        self.id = f"{os.getpid()}-{secrets.token_hex(4)}"
+        self.mailbox = mailbox or transport()
+        self.ai = ai
+        self.stop_event = threading.Event()
+        self.has_lease = False
+        self.next_poll = 0.0
+        self.mail_backoff = 0.0
+        self.poll_seconds = 0 if get_settings().mail_mode == "fake" else get_settings().inbox_poll_seconds
+
+    # -- lease
+    def renew(self) -> bool:
+        now = real_now()
+        until = now + timedelta(seconds=get_settings().lease_seconds)
+        with tx() as s:
+            stmt = insert(WorkerLease).values(id=1, holder=self.id, expires_real=until)
+            stmt = stmt.on_conflict_do_update(index_elements=[WorkerLease.id], set_=dict(holder=self.id, expires_real=until),
+                                              where=(WorkerLease.holder == self.id) | (WorkerLease.expires_real < now)).returning(WorkerLease.holder)
+            self.has_lease = s.scalar(stmt) == self.id
+        return self.has_lease
+
+    def release(self):
+        with tx() as s:
+            lease = s.get(WorkerLease, 1, with_for_update=True)
+            if lease and lease.holder == self.id:
+                lease.expires_real = real_now() - timedelta(seconds=1)
+        self.has_lease = False
+
+    # -- one pass
+    def fetch(self, force: bool = False):
+        if not force and time.monotonic() < self.next_poll:
+            return
+        with tx() as s:
+            cursor = system(s).mail_cursor
+        try:
+            if cursor is None:
+                items, cursor = [], self.mailbox.cursor()
+            else:
+                items, cursor = self.mailbox.fetch(cursor)
+        except Exception as e:  # noqa: BLE001 - imaplib raises many types; none may stop the loop
+            self.next_poll = time.monotonic() + 15
+            logger.warning("Inbox check failed: %s: %s", type(e).__name__, str(e)[:200])
+            with tx() as s:
+                system(s, lock=True).mail_error = f"Can't read the inbox ({type(e).__name__})."
+            raise NotSent("inbox unavailable") from e
+        for uid, raw in items:
+            store(raw, uid)
+        # The cursor moves only after everything is saved, so a crash here re-reads instead of losing mail.
+        with tx() as s:
+            sys = system(s, lock=True)
+            sys.mail_cursor, sys.last_inbox_check, sys.mail_error = cursor, real_now(), None
+        self.next_poll = time.monotonic() + self.poll_seconds
+
+    def process_new(self):
+        with tx() as s:
+            ids = list(s.scalars(select(Message.id).where(Message.status == "NEW").order_by(Message.id)))
+        for mid in ids:
+            try:
+                process(mid, self.ai)
+            except Exception:  # noqa: BLE001 - one bad email must not block the rest
+                logger.exception("Reply %s failed", mid)
+                give_up(mid)
+
+    def tick(self):
+        if not self.has_lease and not self.renew():
+            return
+        try:
+            self.fetch()
+            inbox_ok = True
+        except NotSent:
+            inbox_ok = False
+        self.process_new()
+        # Look at the inbox once more before anything is sent or judged late: a reply may have just arrived.
+        if inbox_ok and time.monotonic() >= self.mail_backoff:
+            try:
+                recover(self.mailbox)
+                due = due_invoices()
+                if due and self.poll_seconds:
+                    self.fetch(force=True)
+                    self.process_new()
+                for iid in due:
+                    if self.stop_event.is_set() or not self.has_lease:
+                        return
+                    send_one(iid, self.mailbox, self.id)
+            except NotSent as e:
+                logger.warning("Sending will be tried again: %s", e)
+                self.mail_backoff = time.monotonic() + 10
+        if inbox_ok:
+            with tx() as s:
+                check_promises(s)
+            with tx() as s:
+                check_finished_playbooks(s)
+
+    # -- threads
+    def run(self):
+        def keep_lease():
+            while not self.stop_event.wait(get_settings().lease_seconds / 3):
+                try:
+                    self.renew()
+                except Exception:  # noqa: BLE001
+                    self.has_lease = False
+        threading.Thread(target=keep_lease, daemon=True).start()
+        logger.info("Worker %s started", self.id)
+        while not self.stop_event.is_set():
+            try:
+                self.tick()
+            except Exception:  # noqa: BLE001 - log it, keep every other invoice moving
+                logger.exception("Worker pass failed")
+                self.stop_event.wait(2)
+            self.stop_event.wait(0.5)
+        self.release()
+
+
+def main():
+    import signal
+
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
+    w = Worker()
+    for sig in (signal.SIGTERM, signal.SIGINT):
+        signal.signal(sig, lambda *_: w.stop_event.set())
+    w.run()
+
+
+if __name__ == "__main__":
+    main()

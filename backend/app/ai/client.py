@@ -1,0 +1,114 @@
+"""One call per reading. The model has no tools, no web access and no way to act."""
+import json
+import random
+import time
+from dataclasses import dataclass
+
+import httpx
+from pydantic import ValidationError
+
+from ..config import get_settings
+from .prompt import PROMPT_VERSION, SYSTEM
+from .schema import ReadingOut
+
+
+class AIUnavailable(Exception):
+    """No usable answer after the retries. The reply goes to a person."""
+
+
+class QuotaSpent(AIUnavailable):
+    """The daily limit. Waiting a few seconds won't help."""
+
+
+@dataclass
+class AIResult:
+    out: ReadingOut | None
+    raw: str
+    model: str
+    tokens_in: int | None = None
+    tokens_out: int | None = None
+    latency_ms: int = 0
+    error: str | None = None
+    prompt_version: str = PROMPT_VERSION
+
+
+def _daily_quota_spent(e: Exception) -> bool:
+    """A per-minute limit clears by waiting. A per-day limit doesn't, so there is no point in retrying."""
+    body = e.response.text if isinstance(e, httpx.HTTPStatusError) else str(e)
+    return "per day" in body.lower() or "perday" in body.lower()
+
+
+def _is_transient(e: Exception) -> bool:
+    code = getattr(e, "status_code", None) or getattr(e, "code", None)
+    if isinstance(e, httpx.HTTPStatusError):
+        code = e.response.status_code
+    if isinstance(code, int):
+        return code in (408, 429) or code >= 500
+    return isinstance(e, (httpx.TransportError, TimeoutError)) or "timeout" in type(e).__name__.lower() or "connection" in type(e).__name__.lower()
+
+
+class Gemini:
+    def __init__(self):
+        self.cfg = get_settings()
+        self.schema = ReadingOut.model_json_schema()
+        self.sdk = None
+        if self.cfg.gemini_transport == "sdk":
+            if not self.cfg.gemini_api_key:
+                raise AIUnavailable("GEMINI_API_KEY is not set.")
+            from google import genai
+            from google.genai import types
+            self.sdk = genai.Client(api_key=self.cfg.gemini_api_key, http_options=types.HttpOptions(
+                timeout=int(self.cfg.gemini_timeout_s * 1000), retry_options=types.HttpRetryOptions(attempts=1)))
+
+    def _call_sdk(self, prompt: str) -> tuple[str, int | None, int | None]:
+        r = self.sdk.interactions.create(
+            model=self.cfg.gemini_model, system_instruction=SYSTEM, input=prompt, store=False,
+            generation_config={"thinking_level": "low"}, timeout=self.cfg.gemini_timeout_s,
+            response_format={"type": "text", "mime_type": "application/json", "schema": self.schema})
+        u = r.usage
+        return r.output_text or "", getattr(u, "total_input_tokens", None), getattr(u, "total_output_tokens", None)
+
+    def _call_bearer(self, prompt: str) -> tuple[str, int | None, int | None]:
+        key = self.cfg.gemini_api_key
+        r = httpx.post(
+            "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", timeout=self.cfg.gemini_timeout_s,
+            headers={"Authorization": f"Bearer {key}"} if key else {},
+            json=dict(model=self.cfg.gemini_model, reasoning_effort="low",
+                      messages=[dict(role="system", content=SYSTEM), dict(role="user", content=prompt)],
+                      response_format=dict(type="json_schema", json_schema=dict(name="reading", schema=self.schema))))
+        r.raise_for_status()
+        d = r.json()
+        u = d.get("usage") or {}
+        return d["choices"][0]["message"].get("content") or "", u.get("prompt_tokens"), u.get("completion_tokens")
+
+    def read(self, prompt: str, **_) -> AIResult:
+        call = self._call_sdk if self.sdk else self._call_bearer
+        for attempt in range(3):
+            t = time.monotonic()
+            try:
+                raw, tin, tout = call(prompt)
+                break
+            except Exception as e:  # noqa: BLE001 - the SDK raises several unrelated types
+                if _daily_quota_spent(e):
+                    raise QuotaSpent(f"Today's Gemini quota for {self.cfg.gemini_model} is used up. Enable billing, or set another GEMINI_MODEL.") from e
+                if attempt == 2 or not _is_transient(e):
+                    # The error text can hold request details, so only its type and code are kept.
+                    code = getattr(getattr(e, "response", None), "status_code", None) or getattr(e, "status_code", None) or getattr(e, "code", "")
+                    raise AIUnavailable(f"Gemini didn't answer ({type(e).__name__} {code}).".replace(" )", ")")) from e
+                time.sleep(2 ** attempt * 1.5 + random.random())
+        ms = int((time.monotonic() - t) * 1000)
+        try:
+            return AIResult(ReadingOut.model_validate_json(raw), raw, self.cfg.gemini_model, tin, tout, ms)
+        except ValidationError:
+            return AIResult(None, raw, self.cfg.gemini_model, tin, tout, ms, "The answer didn't match the form.")
+
+
+def reader():
+    if get_settings().ai_mode == "gemini":
+        return Gemini()
+    from .fake import FakeReader
+    return FakeReader()
+
+
+def raw_json(out: ReadingOut) -> str:
+    return json.dumps(out.model_dump())

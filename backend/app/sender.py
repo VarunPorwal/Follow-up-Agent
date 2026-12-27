@@ -1,0 +1,156 @@
+"""Sends exactly what is due. The order is: claim and save, send, record. After a crash we look before we act."""
+import secrets
+import string
+from datetime import timedelta
+
+from sqlalchemy import select
+
+from .clock import sim_now, system, real_now
+from .config import get_settings
+from .db import tx
+from .engine import CHASING, ON_HOLD, add_case, allowed_address, customers_with_unread, gap_before, last_step, lock_invoice, log, transition
+from .mail.transport import Ambiguous, NotSent, Refused, build_email
+from .models import Invoice, Outbox, WorkerLease
+from .text import playbook, render_email
+
+ALPHABET = string.ascii_lowercase + string.digits
+
+
+def new_token() -> str:
+    return "".join(secrets.choice(ALPHABET) for _ in range(8))
+
+
+def due_invoices() -> list[int]:
+    with tx() as s:
+        if system(s).sending_paused:
+            return []
+        return list(s.scalars(select(Invoice.id).where(Invoice.status == CHASING, Invoice.next_step.is_not(None),
+                                                       Invoice.next_action_at <= sim_now(s)).order_by(Invoice.next_action_at, Invoice.id)))
+
+
+def claim(invoice_id: int, worker: str) -> int | None:
+    """Check everything again under a lock, then mark the email SENDING. Returns None if it should not go out."""
+    cfg = get_settings()
+    with tx() as s:
+        lease = s.get(WorkerLease, 1, with_for_update={"read": True})
+        if lease and lease.holder != worker:
+            return None  # another worker has taken over
+        inv = lock_invoice(s, invoice_id)
+        sys = system(s, lock=True)
+        if (inv.status != CHASING or not inv.next_step or not inv.next_action_at or inv.next_action_at > sim_now(s) or sys.sending_paused
+                or inv.customer_id in customers_with_unread(s)):
+            return None
+        row = s.scalar(select(Outbox).where(Outbox.invoice_id == inv.id, Outbox.round == inv.round, Outbox.step == inv.next_step).with_for_update())
+        if row and row.status != "PENDING":
+            return None
+        if sys.emails_this_run >= cfg.max_emails_per_run:
+            sys.sending_paused = True
+            log(s, "sending_paused", f"Sending paused: the limit of {cfg.max_emails_per_run} emails for this run is reached.", actor="system", rule="MAX_EMAILS_PER_RUN")
+            return None
+        to = inv.customer.email
+        if not allowed_address(to):
+            text = f"{to} is not on the allow-list, so the email was not sent."
+            add_case(s, inv, "delivery", text, step=inv.next_step)
+            transition(s, inv, ON_HOLD, actor="agent", type="email_refused", reason=text, rule="Only the test inbox can be emailed", skip_reason="the address is not allowed")
+            return None
+        subject, body = render_email(inv.next_step, contact_name=inv.customer.contact_name, invoice_no=inv.invoice_no, amount=inv.balance,
+                                     due_date=inv.due_date, replied=inv.replied)
+        if not row:
+            token = new_token()
+            row = Outbox(invoice_id=inv.id, round=inv.round, step=inv.next_step, token=token, message_id=f"<fu.{token}@{cfg.agent_email.partition('@')[2]}>")
+            s.add(row)
+        row.to_email, row.subject, row.body, row.status, row.claimed_by = to, subject, body, "SENDING", worker
+        sys.emails_this_run += 1
+        s.flush()
+        return row.id
+
+
+def record_sent(outbox_id: int, found_after_crash: bool = False):
+    with tx() as s:
+        row = s.get(Outbox, outbox_id)
+        inv = lock_invoice(s, row.invoice_id)
+        s.refresh(row, with_for_update=True)
+        if row.status == "SENT":
+            return
+        now = sim_now(s)
+        row.status, row.sent_real, row.sent_sim, row.error = "SENT", real_now(), now, None
+        step = playbook()[row.step]
+        reason = f"{step['name']} sent to {inv.customer.contact_name}."
+        if found_after_crash:
+            reason += " The agent restarted while sending. It found this email in the Sent folder, so it did not send it again."
+        variant = row.step == 2 and "Thank you for your earlier reply" in row.body
+        log(s, "email_sent", reason, inv=inv, before=inv.status, after=inv.status, step=row.step, round=row.round, subject=row.subject,
+            rule="Step 2 uses different words once the customer has replied" if variant else f"Playbook step {row.step}, day {step['day']}")
+        if inv.next_step == row.step and inv.round == row.round:
+            following = row.step + 1 if row.step < last_step() else None
+            days = gap_before(following) if following else gap_before(last_step())
+            planned = inv.next_action_at
+            base = planned if planned and now - planned < timedelta(days=1) else now
+            inv.next_step = following
+            if inv.status == CHASING:
+                inv.next_action_at = base + timedelta(days=days)
+
+
+def give_to_person(outbox_id: int, status: str, code: str, text: str, error: str | None):
+    with tx() as s:
+        row = s.get(Outbox, outbox_id)
+        inv = lock_invoice(s, row.invoice_id)
+        row.status, row.error = status, error
+        add_case(s, inv, code, text, step=row.step)
+        if inv.status == CHASING:
+            transition(s, inv, ON_HOLD, actor="agent", type="email_unknown" if status == "UNKNOWN" else "email_failed", reason=text,
+                       rule="Never send again without checking" if status == "UNKNOWN" else "Delivery failures go to a person", skip_reason="the email needs checking")
+        else:
+            log(s, "email_unknown" if status == "UNKNOWN" else "email_failed", text, inv=inv, before=inv.status, after=inv.status)
+
+
+def release(outbox_id: int, error: str):
+    """Definitely not sent, so it can be tried again."""
+    with tx() as s:
+        row = s.get(Outbox, outbox_id, with_for_update=True)
+        row.status, row.error = "PENDING", error
+        sys = system(s, lock=True)
+        sys.mail_error = error
+        sys.emails_this_run -= 1
+
+
+def settle(outbox_id: int, mailbox):
+    """We don't know whether this went out. Look in the Sent folder. If it isn't there, ask a person."""
+    with tx() as s:
+        message_id = s.get(Outbox, outbox_id).message_id
+    if mailbox.was_sent(message_id):  # raises if the mailbox can't be reached; the row stays SENDING and we look again later
+        record_sent(outbox_id, found_after_crash=True)
+    else:
+        give_to_person(outbox_id, "UNKNOWN", "send_unknown", "The agent stopped while sending this email, and it isn't in the Sent folder. "
+                       "It may still have gone out, so it was not sent again.", "not found in Sent")
+
+
+def recover(mailbox):
+    """Finish anything a crashed worker left half done. Only the lease holder runs this, before it sends."""
+    with tx() as s:
+        stuck = list(s.scalars(select(Outbox.id).where(Outbox.status == "SENDING").order_by(Outbox.id)))
+    for oid in stuck:
+        settle(oid, mailbox)
+
+
+def send_one(invoice_id: int, mailbox, worker: str) -> bool:
+    oid = claim(invoice_id, worker)
+    if not oid:
+        return False
+    with tx() as s:
+        row = s.get(Outbox, oid)
+        local, _, domain = get_settings().agent_email.partition("@")
+        raw = build_email(to=row.to_email, subject=row.subject, body=row.body, message_id=row.message_id, reply_to=f"{local}+{row.token}@{domain}")
+    try:
+        mailbox.send(raw)
+    except NotSent as e:
+        release(oid, str(e))
+        raise
+    except Refused as e:
+        give_to_person(oid, "FAILED", "delivery", str(e), str(e))
+        return False
+    except Ambiguous:
+        settle(oid, mailbox)
+        return False
+    record_sent(oid)
+    return True
