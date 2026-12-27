@@ -2,7 +2,7 @@ import type { Status } from "@/lib/types";
 import { cn } from "@/lib/cn";
 
 export const STATUS: Record<Status, { label: string; cls: string; dot: string }> = {
-  NOT_STARTED: { label: "Not started", cls: "bg-transparent text-mute ring-1 ring-inset ring-line", dot: "bg-[#a9b5be]" },
+  NOT_STARTED: { label: "Not started", cls: "bg-transparent text-mute ring-1 ring-inset ring-line", dot: "bg-[#d8cfbd]" },
   CHASING: { label: "Chasing", cls: "bg-chasing-soft text-chasing", dot: "bg-chasing" },
   PROMISED: { label: "Promised", cls: "bg-promised-soft text-promised", dot: "bg-promised" },
   DISPUTED: { label: "Disputed", cls: "bg-disputed-soft text-disputed", dot: "bg-disputed" },
@@ -16,5 +16,5 @@ export const WITH_PERSON: Status[] = ["DISPUTED", "AWAITING_CONFIRMATION", "ON_H
 
 export function StatusChip({ status, className }: { status: Status; className?: string }) {
   const s = STATUS[status];
-  return <span className={cn("inline-flex items-center rounded px-2 py-0.5 text-[13px] font-medium whitespace-nowrap transition-colors duration-500", s.cls, className)}>{s.label}</span>;
+  return <span className={cn("inline-flex items-center rounded-full px-2.5 py-0.5 text-[13px] font-medium whitespace-nowrap transition-colors duration-500", s.cls, className)}>{s.label}</span>;
 }

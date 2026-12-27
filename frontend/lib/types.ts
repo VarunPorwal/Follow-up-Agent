@@ -10,7 +10,7 @@ export interface TrackItem { kind: "sent" | "reply" | "person" | "flag" | "promi
 export interface InvoiceRow {
   invoice_no: string; customer: string; contact_name: string; email: string; amount: number; received: number; balance: number; due_date: string; days_overdue: number;
   status: Status; status_label: string; next: { text: string; at: string | null }; round: number; replied: boolean; track: TrackItem[]; closing_note: string | null;
-  case: { id: number; label: string; priority: number } | null;
+  case: { id: number; code: string; label: string; priority: number } | null;
   promises: { due: string; amount: number | null; group_amount: number | null; group_invoices: string[]; precision: string; status: string }[];
 }
 export interface CaseRow {

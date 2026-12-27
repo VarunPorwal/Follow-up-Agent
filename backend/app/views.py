@@ -78,7 +78,7 @@ def summaries(s: Session, invoices: list[Invoice]) -> list[dict]:
             invoice_no=i.invoice_no, customer=i.customer.name, contact_name=i.customer.contact_name, email=i.customer.email, amount=i.amount, received=i.received,
             balance=i.balance, due_date=i.due_date.isoformat(), days_overdue=(now.date() - i.due_date).days, status=i.status, status_label=STATUS_LABEL[i.status],
             next=_next(i, active), round=i.round, replied=i.replied, track=sorted(track, key=lambda t: t["at"]), closing_note=i.closing_note,
-            case=dict(id=c.id, label=primary_reason(c)["label"], priority=c.priority) if c else None,
+            case=dict(id=c.id, code=primary_reason(c)["code"], label=primary_reason(c)["label"], priority=c.priority) if c else None,
             promises=[dict(due=p.due_date.isoformat(), amount=p.amount, group_amount=p.group_amount, group_invoices=p.group_invoices, precision=p.precision,
                            status=p.status) for p in promises[i.id]]))
     return out

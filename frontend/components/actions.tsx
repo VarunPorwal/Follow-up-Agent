@@ -36,14 +36,14 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   return (
     <Ctx.Provider value={{ done, failed }}>
       {children}
-      <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-5 z-[60] flex justify-center px-4 lg:justify-end lg:px-6">
+      <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-5 max-lg:bottom-24 z-[60] flex justify-center px-4 lg:justify-end lg:px-6">
         {toast && (
           <div key={toast.id} className="rise pointer-events-auto relative flex max-w-xl items-center gap-3 overflow-hidden rounded-lg bg-ink py-2.5 pr-2 pl-4 text-white shadow-[0_10px_30px_rgb(21_24_27/.28)]">
-            {toast.bad ? <CircleAlert size={18} className="shrink-0 text-[#ff9b8f]" /> : <CheckCircle2 size={18} className="shrink-0 text-[#a9dcc6]" />}
+            {toast.bad ? <CircleAlert size={18} className="shrink-0 text-[#ff9b8f]" /> : <CheckCircle2 size={18} className="shrink-0 text-[#9fd0ff]" />}
             <span>{toast.text}</span>
-            {toast.undoId && <button onClick={undo} className="flex items-center gap-1.5 rounded px-2.5 py-1 font-semibold text-[#a9dcc6] hover:bg-white/10 focus-visible:outline-white"><Undo2 size={15} />Undo <kbd className="font-mono text-xs opacity-80">Z</kbd></button>}
+            {toast.undoId && <button onClick={undo} className="flex items-center gap-1.5 rounded px-2.5 py-1 font-semibold text-[#9fd0ff] hover:bg-white/10 focus-visible:outline-white"><Undo2 size={15} />Undo <kbd className="font-mono text-xs opacity-80">Z</kbd></button>}
             <button onClick={() => set(null)} aria-label="Dismiss" className="rounded p-1.5 text-white/70 hover:bg-white/10 hover:text-white focus-visible:outline-white"><X size={15} /></button>
-            {toast.undoId && <i aria-hidden className="undo-bar absolute inset-x-0 bottom-0 h-[3px] origin-left bg-[#6fc3a1]" style={{ animation: `drain ${undoSeconds}s linear both` }} />}
+            {toast.undoId && <i aria-hidden className="undo-bar absolute inset-x-0 bottom-0 h-[3px] origin-left bg-[#5b8cff]" style={{ animation: `drain ${undoSeconds}s linear both` }} />}
           </div>
         )}
       </div>

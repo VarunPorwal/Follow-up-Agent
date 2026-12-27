@@ -1,11 +1,14 @@
 "use client";
 import { useState } from "react";
-import { Check, ChevronDown } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
+import { Banknote, CalendarClock, Check, ChevronDown, Clock, MailX, MessageCircle, ShieldAlert, TriangleAlert } from "lucide-react";
 import type { Action, AppState, CaseDetail, CaseRow, InvoiceRow, ReplyItem } from "@/lib/types";
 import { api, useData } from "@/lib/data";
 import { cn } from "@/lib/cn";
 import { plural, rs, shortDay } from "@/lib/format";
 import { useToast } from "./actions";
+import { EASE } from "./motion";
+import { Avatar } from "./avatar";
 import { CaseActions, CorrectReading, useAct } from "./case-actions";
 import { Conversation, Marked, ReadingTrace } from "./conversation";
 import { usePanel } from "./shell";
@@ -44,23 +47,41 @@ export function grouped(cases: CaseRow[]) {
   return GROUPS.map(([name, codes]) => ({ name, list: cases.filter((c) => (codes.length ? codes.includes(c.code) : !known.includes(c.code))).sort((a, b) => who(a) - who(b)) })).filter((g) => g.list.length);
 }
 
+const LOOK: Record<string, [typeof Check, string]> = {
+  "Confirm payment": [Banknote, "bg-paid-soft text-paid"], "Resolve a dispute": [TriangleAlert, "bg-disputed-soft text-disputed"], "Payment date to settle": [CalendarClock, "bg-hold-soft text-hold"], "No answer from the customer": [Clock, "bg-silent-soft text-silent"],
+  "Email problems": [MailX, "bg-disputed-soft text-disputed"], "Customer requests": [MessageCircle, "bg-chasing-soft text-chasing"], "Check this message": [ShieldAlert, "bg-awaiting-soft text-awaiting"],
+};
+/** The colour a case has in the work list, for use elsewhere. */
+export const caseTone = (code: string) => LOOK[GROUPS.find(([, codes]) => codes.includes(code))?.[0] ?? "Check this message"][1];
+function GroupHead({ name, n }: { name: string; n: number }) {
+  const [Icon, tone] = LOOK[name];
+  return <h2 className="flex items-center gap-2.5 border-b px-4 py-3 font-semibold min-[1400px]:px-5"><span className={cn("grid size-7 place-items-center rounded-lg", tone)}><Icon size={16} strokeWidth={2.2} /></span>{name}<span className={cn("rounded-full px-2 text-[13px] leading-5", tone)}>{n}</span></h2>;
+}
+
+/** An answered invoice slides out and the rest close up behind it. */
+const LEAVE = { opacity: 0, x: 40, height: 0, overflow: "hidden" };
+
 export function Worklist({ cases, openId, open }: { cases: CaseRow[]; openId: number | null; open: (id: number | null) => void }) {
   const [first, setFirst] = useState<string | null>(null);
   const groups = grouped(cases), order = groups.flatMap((g) => g.list);
   return (
-    <div className="card overflow-hidden">
+    <div className="space-y-4 sm:space-y-5">
+      <AnimatePresence initial={false}>
       {groups.map((g) => (
-        <section key={g.name} className="border-b last:border-b-0">
-          <h2 className="border-b bg-[#fafbfb] px-4 py-2.5 text-[13px] font-semibold sm:px-5">{g.name} <span className="font-normal text-mute">{g.list.length}</span></h2>
+        <motion.section key={g.name} exit={LEAVE} transition={{ duration: 0.3, ease: EASE }} className="card overflow-hidden">
+          <GroupHead name={g.name} n={g.list.length} />
           <ul data-queue className="divide-y">
+            <AnimatePresence initial={false}>
             {g.list.map((c) => (
               <Row key={c.id} c={c} open={openId === c.id} first={openId === c.id ? first : null}
                 toggle={(action) => { setFirst(action ?? null); open(openId === c.id && !action ? null : c.id); }}
                 onDone={() => { if (openId === c.id) { setFirst(null); open(order[order.indexOf(c) + 1]?.id ?? null); } }} />
             ))}
+            </AnimatePresence>
           </ul>
-        </section>
+        </motion.section>
       ))}
+      </AnimatePresence>
     </div>
   );
 }
@@ -69,20 +90,20 @@ function Row({ c, open, first, toggle, onDone }: { c: CaseRow; open: boolean; fi
   const { run, busy } = useAct(c, onDone);
   const choose = (a: Action) => (a.needs ? toggle(a.id) : void run(a));
   return (
-    <li className={cn("group/row transition-colors", open ? "bg-white" : "hover:bg-[#fafbfb]")}>
-      <div className="grid items-center gap-x-4 gap-y-3 px-4 py-3 max-md:grid-cols-[minmax(0,1fr)] sm:px-5 md:grid-cols-[minmax(0,1fr)_17.25rem]">
-        <button onClick={() => toggle()} aria-expanded={open} className="grid min-w-0 grid-cols-[1rem_minmax(0,1fr)_auto] items-center gap-x-3 text-left">
-          <ChevronDown size={16} className={cn("text-mute transition-transform", !open && "-rotate-90")} />
+    <motion.li exit={LEAVE} transition={{ duration: 0.3, ease: EASE }} className={cn("group/row transition-colors", open ? "bg-[#fffefb]" : "hover:bg-[#fbf6ec]")}>
+      <div className="grid items-center gap-x-3 gap-y-3 px-4 py-3 max-md:grid-cols-[minmax(0,1fr)] min-[1400px]:gap-x-4 min-[1400px]:px-5 md:grid-cols-[minmax(0,1fr)_17.25rem]">
+        <button onClick={() => toggle()} aria-expanded={open} className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 text-left">
+          <Avatar name={c.invoice?.customer ?? c.sender ?? "?"} />
           <span className="min-w-0">
             <span className="flex items-baseline gap-x-2"><b className="truncate font-semibold">{c.invoice?.customer ?? c.sender ?? "Unknown sender"}</b>{c.invoice && <span className="shrink-0 text-[13px] text-mute max-sm:hidden">{c.invoice.invoice_no}</span>}</span>
             {!open && <span className="mt-0.5 block truncate text-mute">{!["paid", "dispute"].includes(c.code) && <span className="font-medium text-hold">{c.label}. </span>}{c.quote ? <>&ldquo;{c.quote}&rdquo;</> : c.code === "promise_missed" ? null : c.text}</span>}
           </span>
-          {c.invoice && <span className="font-medium">{rs(c.invoice.balance)}</span>}
+          <span className="flex items-center gap-1.5 font-semibold">{c.invoice && rs(c.invoice.balance)}<ChevronDown size={16} className={cn("text-mute transition-transform", !open && "-rotate-90")} /></span>
         </button>
-        {!open && <div className="flex gap-1 max-md:gap-2 max-md:[&>*]:flex-1 md:justify-end">{READ_FIRST.includes(c.code) ? <button onClick={() => toggle()} className="btn min-h-9 max-md:min-h-10">Review</button> : c.actions.slice(0, 2).map((a, i) => <button key={a.id} title={a.effect} disabled={busy} onClick={() => choose(a)} className={cn("btn min-h-9 px-2.5 max-md:min-h-10", i === 0 ? "group-hover/row:border-ink group-hover/row:bg-ink group-hover/row:text-white" : "md:order-first md:border-transparent md:bg-transparent md:text-mute md:hover:text-ink")}>{a.label.split(",")[0]}</button>)}</div>}
+        {!open && <div className="flex gap-1 max-md:gap-2 max-md:[&>*]:flex-1 md:justify-end">{READ_FIRST.includes(c.code) ? <button onClick={() => toggle()} className="btn min-h-9 max-md:min-h-10">Review</button> : c.actions.slice(0, 2).map((a, i) => <button key={a.id} title={a.effect} disabled={busy} onClick={() => choose(a)} className={cn("btn min-h-9 px-2.5 max-md:min-h-10", i === 0 ? "border-transparent bg-chasing-soft text-brand-deep group-hover/row:border-brand group-hover/row:bg-brand group-hover/row:text-white hover:!bg-brand-deep" : "md:order-first md:border-transparent md:bg-transparent md:text-mute md:shadow-none md:hover:text-ink")}>{a.label.split(",")[0]}</button>)}</div>}
       </div>
-      {open && <Detail key={first ?? ""} id={c.id} first={first} onDone={onDone} />}
-    </li>
+      <AnimatePresence initial={false}>{open && <motion.div key="detail" initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.28, ease: EASE }} className="overflow-hidden"><Detail key={first ?? ""} id={c.id} first={first} onDone={onDone} /></motion.div>}</AnimatePresence>
+    </motion.li>
   );
 }
 
@@ -97,7 +118,7 @@ function Detail({ id, first, onDone }: { id: number; first: string | null; onDon
   const hints = [...new Set(c.reasons.flatMap((r) => r.hints))];
   const others = c.reasons.filter((r) => r.text !== c.text);
   return (
-    <div className="rise px-4 pb-5 sm:px-5 sm:pl-12">
+    <div className="rise px-4 pb-5 sm:pl-16 min-[1400px]:pr-5 min-[1400px]:pl-17">
       {letter && <blockquote className="max-h-72 overflow-y-auto text-[17px] leading-relaxed break-words whitespace-pre-wrap"><Marked text={letter.clean_text || "(no text)"} evidence={letter.reading?.evidence} /></blockquote>}
       {!letter && <p className="text-[15px]">{c.text}</p>}
       <p className="mt-1.5 text-[13px] text-mute">{inv ? <>{letter && `${inv.contact_name}, ${shortDay(letter.at)}. `}<button onClick={() => openInvoice(inv.invoice_no)} className="link">{inv.invoice_no}</button>, {plural(inv.days_overdue, "day")} late</> : letter && `${letter.sender}, ${shortDay(letter.at)}`}</p>

@@ -4,9 +4,12 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { Command } from "cmdk";
 import { Dialog, DropdownMenu } from "radix-ui";
-import { Check, ChevronRight, CircleAlert, Ellipsis, History, LayoutDashboard, MailCheck, MailX, Pause, Play, ReceiptText, Search, Send } from "lucide-react";
+import { motion, MotionConfig } from "motion/react";
+import { CalendarPlus, Check, ChevronRight, CircleAlert, Ellipsis, History, LayoutDashboard, MailCheck, MailX, Pause, Play, ReceiptText, Search, Send } from "lucide-react";
 import { api, StateContext, useData, useSimNow } from "@/lib/data";
 import type { AppState, InvoiceRow } from "@/lib/types";
+import { EASE } from "./motion";
+import { showScheduler } from "./scheduler";
 import { cn } from "@/lib/cn";
 import { clockTime, longDay, rs, shortDay } from "@/lib/format";
 import { ToastProvider, typing, useToast } from "./actions";
@@ -32,10 +35,11 @@ export function usePanel() {
 export function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   if (path === "/enter") return children;
-  return <Suspense><Workspace>{children}</Workspace></Suspense>;
+  return <Suspense><MotionConfig reducedMotion="user"><Workspace>{children}</Workspace></MotionConfig></Suspense>;
 }
 
 function Workspace({ children }: { children: React.ReactNode }) {
+  const path = usePathname();
   const { data: state, error } = useData<AppState>("state");
   return (
     <StateContext.Provider value={state}>
@@ -44,7 +48,7 @@ function Workspace({ children }: { children: React.ReactNode }) {
         <Header />
         <div className="lg:pl-52">
           <Notices state={state} unreachable={!!error} />
-          <main id="main" className="mx-auto max-w-[1200px] px-4 pb-24 sm:px-6 min-[1400px]:px-8">{children}</main>
+          <main id="main" className="mx-auto max-w-[1200px] px-4 pb-32 sm:px-6 min-[1400px]:px-8"><motion.div key={path} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, ease: EASE }}>{children}</motion.div></main>
         </div>
         <InvoiceSheet />
         <ReplySheet />
@@ -56,34 +60,37 @@ function Workspace({ children }: { children: React.ReactNode }) {
 }
 
 const PAGES = [["/", "Dashboard", "Home", LayoutDashboard], ["/invoices", "All invoices", "Invoices", ReceiptText], ["/activity", "Activity", "Activity", History]] as const;
-const Mark = () => <span className="grid size-7 shrink-0 place-items-center rounded-md bg-white text-ink"><MailCheck size={16} strokeWidth={2.2} /></span>;
-const Count = ({ n }: { n?: number }) => (n ? <span className="min-w-5 rounded-md bg-white/15 px-1.5 text-center text-xs leading-5 font-semibold text-white">{n}</span> : null);
+const Mark = () => <span className="balance grid size-8 shrink-0 place-items-center rounded-[10px] text-white"><MailCheck size={18} strokeWidth={2.2} /></span>;
+const Count = ({ n, className }: { n?: number; className?: string }) => (n ? <span className={cn("min-w-5 rounded-full bg-[#c4560a] px-1.5 text-center text-xs leading-5 font-semibold text-white", className)}>{n}</span> : null);
 
-/** A sidebar on wide screens and a bar on small ones. */
+/** A sidebar on wide screens. On small ones, a bar at the top and the pages within thumb reach at the bottom. */
 function Header() {
   const { data: state } = useData<AppState>("state");
   const path = usePathname();
   const active = (href: string) => (path === href ? ("page" as const) : undefined);
+  const tab = ([href, label, short, Icon]: (typeof PAGES)[number]) => <Link key={href} href={href} aria-label={label} aria-current={active(href)} className="relative flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-mute aria-[current]:text-brand"><Icon size={21} />{short}{href === "/" && <Count n={state?.attention} className="absolute top-1.5 left-1/2 ml-1.5 min-w-4 px-1 text-[10px] leading-4" />}</Link>;
   return (
     <>
-      <aside className="on-dark fixed inset-y-0 left-0 z-30 hidden w-52 flex-col bg-side px-3 py-4 text-white lg:flex">
-        <Link href="/" className="flex items-center gap-2.5 px-2 py-1 font-semibold tracking-tight"><Mark />Follow-Up Agent</Link>
-        <button onClick={() => dispatchEvent(new Event("open-palette"))} className="mt-5 flex min-h-9 items-center gap-2.5 rounded-md border border-white/12 px-2.5 text-white/65 hover:border-white/25 hover:text-white"><Search size={15} />Search<kbd className="ml-auto font-mono text-[11px] text-white/45">⌘K</kbd></button>
-        <nav aria-label="Pages" className="mt-4 space-y-0.5">
-          {PAGES.map(([href, label, , Icon]) => <Link key={href} href={href} aria-current={active(href)} className="flex min-h-9 items-center gap-2.5 rounded-md px-2.5 font-medium text-white/65 hover:bg-white/6 hover:text-white aria-[current]:bg-white/10 aria-[current]:text-white"><Icon size={16} /><span className="mr-auto">{label}</span>{href === "/" && <Count n={state?.attention} />}</Link>)}
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-52 flex-col bg-[#fffdf9] px-3 py-5 shadow-[1px_0_0_var(--color-line),14px_0_34px_-22px_rgb(72_56_28/.3)] lg:flex">
+        <Link href="/" className="flex items-center gap-2.5 px-1.5 text-[15px] font-semibold tracking-tight"><Mark />Follow-Up Agent</Link>
+        <button onClick={() => dispatchEvent(new Event("open-palette"))} className="mt-5 flex min-h-10 items-center gap-2.5 rounded-xl bg-paper px-3 text-mute hover:text-ink"><Search size={16} />Search<kbd className="ml-auto font-mono text-[11px]">⌘K</kbd></button>
+        <nav aria-label="Pages" className="mt-4 space-y-1">
+          {PAGES.map(([href, label, , Icon]) => <Link key={href} href={href} aria-current={active(href)} className="group/nav relative flex min-h-10 items-center gap-2.5 rounded-xl px-3 font-medium text-mute transition-colors hover:text-ink aria-[current]:text-brand-deep">{active(href) && <motion.i aria-hidden layoutId="nav" transition={{ type: "spring", stiffness: 420, damping: 34 }} className="absolute inset-0 rounded-xl bg-chasing-soft shadow-[inset_0_1px_0_#fff,0_2px_5px_-2px_rgb(24_44_125/.3)]" />}<Icon size={18} className="relative transition-transform group-hover/nav:scale-110" /><span className="relative mr-auto">{label}</span>{href === "/" && <Count n={state?.attention} className="relative" />}</Link>)}
         </nav>
-        <div className="mt-auto border-t border-white/10 pt-3">
-          {state && <p className="flex items-center gap-2 px-2.5 pb-1 text-[13px] text-white/65"><i aria-hidden className={cn("size-1.5 rounded-full", state.worker_alive && !state.sending_paused ? "bg-[#4fb68d]" : "bg-[#d9a441]")} />{!state.worker_alive ? "Agent not running" : state.sending_paused ? "Sending paused" : "Agent running"}</p>}
+        <div className="mt-auto border-t pt-3">
+          {state && <p className="flex items-center gap-2 px-2.5 pb-1 text-[13px] text-mute"><i aria-hidden className={cn("size-2 rounded-full", state.worker_alive && !state.sending_paused ? "bg-[#12a870]" : "bg-[#f5820b]")} />{!state.worker_alive ? "Agent not running" : state.sending_paused ? "Sending paused" : "Agent running"}</p>}
           <div className="flex items-center justify-between"><Clock state={state} /><Menu state={state} side="top" /></div>
         </div>
       </aside>
-      <header className="on-dark sticky top-0 z-30 flex h-14 items-center bg-side px-4 text-white lg:hidden">
-        <Link href="/" aria-label="Follow-Up, home" className="mr-1.5 max-[380px]:hidden sm:mr-4"><Mark /></Link>
-        <nav aria-label="Pages" className="flex h-full">
-          {PAGES.map(([href, label, short]) => <Link key={href} href={href} aria-label={label} aria-current={active(href)} className="relative flex items-center gap-1.5 px-1.5 font-medium whitespace-nowrap text-white/65 aria-[current]:text-white aria-[current]:after:absolute aria-[current]:after:inset-x-1.5 aria-[current]:after:bottom-0 aria-[current]:after:h-0.5 aria-[current]:after:bg-white sm:px-3">{short}{href === "/" && <Count n={state?.attention} />}</Link>)}
-        </nav>
+      <header className="sticky top-0 z-30 flex h-14 items-center bg-paper/90 px-4 backdrop-blur-md lg:hidden">
+        <Link href="/" aria-label="Follow-Up, home" className="flex items-center gap-2.5 font-semibold tracking-tight"><Mark />Follow-Up Agent</Link>
         <div className="ml-auto flex items-center"><Clock state={state} /><Menu state={state} /></div>
       </header>
+      <nav aria-label="Pages" className="fixed inset-x-3 bottom-3 z-30 grid h-16 grid-cols-4 rounded-2xl bg-[#fffdf9] shadow-[0_0_0_1px_rgb(110_88_48/.08),0_14px_36px_-6px_rgb(40_32_18/.4)] lg:hidden">
+        {tab(PAGES[0])}{tab(PAGES[1])}
+        <Link href="/" scroll={false} aria-label="Schedule" onClick={(e) => { if (path === "/") e.preventDefault(); showScheduler(); }} className="flex flex-col items-center justify-center text-[11px] font-medium text-mute"><span className="-mt-6 mb-0.5 balance grid size-12 place-items-center rounded-full text-white transition-transform active:scale-90"><CalendarPlus size={21} /></span>Schedule</Link>
+        {tab(PAGES[2])}
+      </nav>
     </>
   );
 }
@@ -94,7 +101,7 @@ function Clock({ state }: { state?: AppState }) {
   if (!state || !now) return <div className="h-9 w-24" />;
   const flip = async () => { try { await api("clock", { paused: !state.paused }); done(state.paused ? "Clock running." : "Clock paused. Nothing becomes due while it's stopped."); } catch (e) { failed(e); } };
   return (
-    <button onClick={flip} aria-label={state.paused ? "Start the clock" : "Pause the clock"} title={`${longDay(now)}, ${clockTime(now)}. Simulated time.`} className={cn("flex h-10 items-center gap-1.5 rounded-md px-1.5 font-medium hover:bg-white/8 sm:gap-2 sm:px-2.5", state.paused ? "text-[#e9bd6a]" : "text-white")}>
+    <button onClick={flip} aria-label={state.paused ? "Start the clock" : "Pause the clock"} title={`${longDay(now)}, ${clockTime(now)}. Simulated time.`} className={cn("flex h-10 items-center gap-1.5 rounded-md px-1.5 font-medium hover:bg-paper sm:gap-2 sm:px-2.5", state.paused ? "text-hold" : "text-ink")}>
       {state.paused ? <Play size={15} fill="currentColor" /> : <Pause size={15} fill="currentColor" />}<time className="whitespace-nowrap">{shortDay(now)}</time>
     </button>
   );
@@ -106,11 +113,11 @@ function Menu({ state, side = "bottom" }: { state?: AppState; side?: "top" | "bo
   const router = useRouter();
   const { failed, done } = useToast();
   const post = (path: string, body: object, text: string) => async () => { try { await api(path, body); done(text); } catch (e) { failed(e); } };
-  const item = "flex min-h-10 cursor-pointer items-center gap-3 rounded-md px-3 outline-none data-[highlighted]:bg-[#f1f3f3]";
+  const item = "flex min-h-10 cursor-pointer items-center gap-3 rounded-md px-3 outline-none data-[highlighted]:bg-[#f7f2e8]";
   const M = DropdownMenu;
   return (
     <M.Root>
-      <M.Trigger aria-label="More" className="grid size-10 place-items-center rounded-md hover:bg-white/8 max-lg:-mr-2"><Ellipsis size={20} /></M.Trigger>
+      <M.Trigger aria-label="More" className="grid size-10 place-items-center rounded-md hover:bg-paper max-lg:-mr-2"><Ellipsis size={20} /></M.Trigger>
       <M.Portal>
         <M.Content align={side === "top" ? "start" : "end"} side={side} sideOffset={6} className="rise z-50 w-64 overlay rounded-lg p-1.5 text-ink">
           {state?.can_simulate && <M.Item className={item} onSelect={() => openReply()}>Reply as a customer<kbd className="ml-auto font-mono text-xs text-mute">R</kbd></M.Item>}
