@@ -6,6 +6,7 @@ from app import db
 from app.ai.client import AIUnavailable
 from app.ai.facts import amounts, contains, money, resolve_date
 from app.ai.guard import OpenInvoice, check, injection_flags
+from app.config import get_settings
 from app.mail.simulate import samples
 
 from .conftest import ScriptedAI, inst, reading
@@ -87,7 +88,8 @@ def test_a_failed_check_is_retried_once_then_goes_to_a_person(w):
     assert w.status("INV-101") == "ON_HOLD" and w.codes("INV-101") == ["unclear"]
 
 
-def test_ai_outage_goes_to_a_person(w):
+def test_a_long_ai_outage_goes_to_a_person(w, monkeypatch):
+    monkeypatch.setattr(get_settings(), "ai_wait_minutes", 0)
     w.start("INV-101")
     w.worker.ai = ScriptedAI(AIUnavailable("503"))
     w.reply("INV-101", "We will pay tomorrow")

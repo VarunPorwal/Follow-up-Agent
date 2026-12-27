@@ -6,15 +6,16 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from .ai.client import AIUnavailable, reader
+from .ai.client import AIUnavailable, QuotaSpent, reader
 from .ai.guard import OpenInvoice, check, injection_flags
 from .ai.prompt import PROMPT_VERSION, build_input
 from .clock import IST, real_now, sim_now, system
+from .config import get_settings
 from .db import tx
-from .engine import (FINISHED, INTENT_LABEL, ON_HOLD, WITH_PERSON, CheckedReading, active_promises, add_case,
-                     apply_reading, lock_invoice, log, transition)
+from .engine import (CHOSEN, FINISHED, CHASING, INTENT_LABEL, ON_HOLD, WITH_PERSON, CheckedReading, active_promises, add_case,
+                     apply_reading, hold_siblings, lock_invoice, log, transition)
 from .mail.match import Match, match
-from .mail.parse import parse
+from .mail.parse import clean, parse
 from .models import Invoice, Lesson, Message, Reading
 from .text import rs, short_date
 
@@ -29,6 +30,18 @@ def store(raw: str, uid: str) -> int | None:
             mailbox_uid=uid, header_id=header_id[:500], raw=raw, from_email=m.from_email, subject=m.subject, text=m.text, clean_text=m.clean_text,
             truncated=m.truncated, hidden_text=m.hidden_text, attachments=m.attachments, kind=m.kind, received_real=real_now(), received_sim=sim_now(s),
             status="NEW", customer_id=found.customer.id if found.customer else None, invoice_nos=[]).on_conflict_do_nothing().returning(Message.id))
+
+
+def store_unreadable(raw: str, uid: str):
+    """The raw email is kept as it came. Processing it fails, which hands it to a person."""
+    digest = hashlib.sha256(raw.encode("utf-8", "replace")).hexdigest()[:32]
+    with tx() as s:
+        s.execute(insert(Message).values(mailbox_uid=uid, header_id=f"<unreadable.{digest}>", raw=clean(raw), from_email="unknown", subject="(unreadable email)",
+                                         kind="unreadable", attachments=[], invoice_nos=[], received_real=real_now(), received_sim=sim_now(s), status="NEW").on_conflict_do_nothing())
+
+
+class AIWait(Exception):
+    """Gemini isn't answering. The reply stays unread for now, instead of going to a person at once."""
 
 
 def _lessons(s: Session, customer_id: int, text: str) -> list[Lesson]:
@@ -63,15 +76,14 @@ def hold(s: Session, inv: Invoice, code: str, text: str, rule: str, msg: Message
         transition(s, inv, ON_HOLD, actor="agent", type="reply_acted", reason=text, rule=rule, message=msg, skip_reason=text.rstrip(".").lower())
 
 
-CHOSEN = "chosen by a person"
-
-
 def process(message_id: int, ai=None) -> None:
     # 1. Match, and deal with everything that needs no AI.
     with tx() as s:
         msg = s.execute(select(Message).where(Message.id == message_id).with_for_update()).scalar_one()
         if msg.status != "NEW":
             return
+        if msg.kind == "unreadable":
+            raise ValueError("unreadable email")
         mail = parse(msg.raw)
         found = match(s, mail)
         if msg.match_method == CHOSEN:  # a person picked the invoice for an unmatched reply
@@ -81,6 +93,7 @@ def process(message_id: int, ai=None) -> None:
             msg.status, msg.outcome = "PROCESSED", "No matching email or invoice. Sent to a person."
             if mail.kind != "reply":
                 msg.status, msg.outcome = "IGNORED", "Automatic email that matches nothing we sent."
+                log(s, "email_ignored", f"Ignored an automatic email from {msg.from_email}. It matches nothing we sent.", actor="system", message=msg)
                 return
             log(s, "reply_received", f"Email from {msg.from_email} matches nothing we sent.", message=msg, rule="Never guess which invoice a reply belongs to")
             add_case(s, None, "unmatched", "This email doesn't match anything we sent, so the agent hasn't acted on it.", message=msg)
@@ -88,11 +101,17 @@ def process(message_id: int, ai=None) -> None:
         msg.customer_id, msg.outbox_id, msg.match_method = found.customer.id, found.outbox.id if found.outbox else None, found.method
         msg.invoice_nos = [i.invoice_no for i in found.invoices]
 
+        if mail.kind == "delay":
+            msg.status, msg.outcome = "PROCESSED", "Delivery is delayed. The mail server is still trying."
+            log(s, "delivery_delayed", msg.outcome, inv=found.invoices[0], message=msg)
+            return
         if mail.kind == "bounce":
             out = found.outbox
             inv = found.invoices[0]
             hold(s, inv, "delivery", f"The email to {mail.failed_recipient or (out.to_email if out else 'this customer')} could not be delivered.",
                  "Delivery failures go to a person", msg, step=out.step if out else None)
+            hold_siblings(s, inv, "delivery", f"Email to {inv.customer.email} is failing for {inv.invoice_no}, so nothing more is sent to that address.", msg,
+                          step=None)
             msg.status, msg.outcome = "PROCESSED", "Delivery failure. Sent to a person."
             return
         for inv in found.invoices:
@@ -100,8 +119,9 @@ def process(message_id: int, ai=None) -> None:
                 rule="A reply must match an email we sent, or name an invoice from a known address")
         if not found.sender_known:
             for inv in found.invoices:
-                hold(s, inv, "unknown_sender", f"This reply came from {msg.from_email}, which is not this customer's address. It was not read or acted on.",
-                     "Unknown senders go to a person", msg)
+                hold(s, inv, "unknown_sender", f"This reply says it is from {msg.from_email}, but Gmail couldn't confirm that. It was not read or acted on." if mail.forged else
+                     f"This reply came from {msg.from_email}, which is not this customer's address. It was not read or acted on.",
+                     "Unknown senders go to a person", msg, sender=None if mail.forged else msg.from_email)
             msg.status, msg.outcome = "PROCESSED", "Unknown sender. Sent to a person."
             return
         if mail.kind == "auto":
@@ -150,6 +170,11 @@ def process(message_id: int, ai=None) -> None:
                 checked = CheckedReading("UNCLEAR", invoice_nos=about, suspicious=suspicious,
                                          unclear_because=f"The agent's reading didn't pass its checks, so it wasn't used. {problem}")
         except AIUnavailable as e:
+            waited = (real_now() - msg.received_real).total_seconds() / 60
+            if waited < get_settings().ai_wait_minutes and not isinstance(e, QuotaSpent):
+                with tx() as s:
+                    system(s, lock=True).ai_error = f"{e} New replies are waiting and will be read shortly."
+                raise AIWait from e
             failure = "The AI service didn't answer, so nobody has read this reply yet."
             rows.append(dict(attempt=len(rows) + 1, model="unavailable", prompt_version=PROMPT_VERSION, parsed=None, accepted=False, result=None, error=str(e)))
     if checked and last and last.out and last.out.suspicious:

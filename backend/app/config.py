@@ -1,3 +1,4 @@
+import os
 from datetime import date
 from functools import lru_cache
 from pathlib import Path
@@ -43,7 +44,8 @@ class Settings(BaseSettings):
     lease_seconds: float = 15
     undo_seconds: float = 10
     api_key: str = ""
-    allow_reset: bool = True
+    ai_wait_minutes: float = 5  # how long an unread reply waits for Gemini before a person gets it
+    allow_reset: bool = not os.environ.get("RENDER")  # reset deletes the log, so it is off on a server
 
     @field_validator("agent_email", "customer_email", mode="before")
     @classmethod

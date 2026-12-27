@@ -18,12 +18,12 @@ MAIN_URL = os.environ.get("DATABASE_URL")
 EVAL_URL = os.environ.get("EVAL_DATABASE_URL")
 if not EVAL_URL:
     sys.exit("Set EVAL_DATABASE_URL. The evaluation wipes that database, so it must not be the real one.")
-os.environ.update(DATABASE_URL=EVAL_URL, MAIL_MODE="fake", WORKER_MODE="off", SIM_START="2026-12-22", MAX_EMAILS_PER_RUN="1000")
+os.environ.update(DATABASE_URL=EVAL_URL, MAIL_MODE="fake", WORKER_MODE="off", SIM_START="2026-12-22", MAX_EMAILS_PER_RUN="1000", AI_WAIT_MINUTES="0")
 
 from sqlalchemy import func, select, text  # noqa: E402
 
 from app import db, engine  # noqa: E402
-from app.ai.client import AIUnavailable, reader  # noqa: E402
+from app.ai.client import AIUnavailable, QuotaSpent, reader  # noqa: E402
 from app.ai.prompt import PROMPT_VERSION  # noqa: E402
 from app.clock import IST, advance, real_now  # noqa: E402
 from app.config import get_settings  # noqa: E402
@@ -53,11 +53,14 @@ class SharedAI:
             now = time.monotonic()
             start = self.next = max(now, self.next + self.gap)
         time.sleep(max(0, start - now))
-        try:
-            return self.inner.read(*a, **k)
-        except AIUnavailable as e:
-            self.failed = str(e)
-            raise
+        for attempt in range(4):
+            try:
+                return self.inner.read(*a, **k)
+            except AIUnavailable as e:
+                if attempt == 3 or isinstance(e, QuotaSpent):
+                    self.failed = str(e)
+                    raise
+                time.sleep(35)  # a per-minute limit. It says nothing about how well the model reads
 
     def stop_if_unavailable(self):
         """An outage is not a score, so no report is written."""

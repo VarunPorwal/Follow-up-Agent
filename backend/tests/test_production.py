@@ -1,0 +1,184 @@
+"""What goes wrong with real people, real inboxes and real outages."""
+import smtplib
+
+import pytest
+from sqlalchemy import select
+
+from app import db, sender
+from app.ai.client import AIUnavailable
+from app.ai.fake import FakeReader
+from app.mail import transport
+from app.mail.parse import parse, strip_quotes
+from app.mail.transport import GmailTransport, NotSent, Refused
+from app.models import Case, Event, FakeMail, Message
+
+from .conftest import ScriptedAI, inst, reading
+
+
+def raw(body, frm="demo+sharma@example.com", to="agent@example.com", subject="Hello", extra=""):
+    return f"From: {frm}\r\nTo: {to}\r\nMessage-ID: <{abs(hash((body, frm, extra)))}@x>\r\nSubject: {subject}\r\n{extra}\r\n{body}"
+
+
+def sent_count(no, w):
+    with db.tx() as s:
+        return len([1 for r in s.scalars(select(FakeMail.raw).where(FakeMail.folder == "sent")) if no in r])
+
+
+def test_a_broken_email_does_not_block_the_inbox(w, monkeypatch):
+    import app.worker as worker
+    real = worker.store
+    monkeypatch.setattr(worker, "store", lambda r, uid: (_ for _ in ()).throw(ValueError("bad header")) if "BROKEN" in r else real(r, uid))
+    w.start("INV-101")
+    w.mail.deliver(raw("BROKEN \x01"))
+    w.reply("INV-101", "We will pay tomorrow")
+    assert w.status("INV-101") == "PROMISED"
+    with db.tx() as s:
+        assert [c.reasons[0]["code"] for c in s.scalars(select(Case).where(Case.invoice_id.is_(None)))] == ["unmatched"]
+
+
+def test_null_characters_in_a_reply_are_removed(w):
+    w.start("INV-101")
+    body = "V2Ugd2lsbCBwYXkAIHRvbW9ycm93"  # "We will pay\0 tomorrow"
+    w.reply("INV-101", "x", tick=False)
+    with db.tx() as s:
+        m = s.scalar(select(FakeMail).where(FakeMail.folder == "inbox"))
+        head = m.raw.split("\r\n\r\n")[0].replace("Content-Transfer-Encoding: 7bit", "Content-Transfer-Encoding: base64")
+        m.raw = head + "\r\n\r\n" + body
+    w.tick()
+    assert w.status("INV-101") == "PROMISED"
+
+
+def test_a_short_ai_outage_only_delays_the_reply(w):
+    w.start("INV-101", "INV-136")
+    w.worker.ai = ScriptedAI(AIUnavailable("429"))
+    w.reply("INV-101", "We will pay on 30th December")
+    assert w.status("INV-101") == "CHASING" and not w.case("INV-101")
+    w.days(3)  # the follow-up is due, but there is an unread reply from Sharma
+    assert sent_count("INV-101", w) == 1 and sent_count("INV-136", w) == 2
+    w.worker.ai, w.worker.ai_backoff = FakeReader(), 0
+    w.tick()
+    assert w.status("INV-101") == "PROMISED"
+
+
+def siblings(w):
+    with db.tx() as s:
+        from app.models import Customer, Invoice
+        c = s.scalar(select(Customer).join(Invoice).where(Invoice.invoice_no == "INV-132"))
+        return [i.invoice_no for i in c.invoices]
+
+
+def test_a_stop_request_covers_every_invoice_sent_to_that_address(w):
+    nos = siblings(w)
+    assert len(nos) > 1
+    w.start(*nos)
+    w.reply(nos[0], "Please stop emailing this address.")
+    assert {w.status(n) for n in nos} == {"ON_HOLD"}
+    before = sum(sent_count(n, w) for n in nos)
+    w.days(4)
+    assert sum(sent_count(n, w) for n in nos) == before
+
+
+@pytest.mark.parametrize("action,status", [("failed", "ON_HOLD"), ("delayed", "CHASING")])
+def test_a_delay_notice_is_not_a_failure(w, action, status):
+    w.start("INV-101")
+    with db.tx() as s:
+        mid = s.scalar(select(sender.Outbox.message_id))
+    w.mail.deliver("From: Mail Delivery Subsystem <mailer-daemon@googlemail.com>\r\nTo: agent@example.com\r\nMessage-ID: <d@g>\r\nSubject: Delivery Status Notification\r\n"
+                   'MIME-Version: 1.0\r\nContent-Type: multipart/report; report-type=delivery-status; boundary="b"\r\n\r\n--b\r\nContent-Type: text/plain\r\n\r\nNote\r\n'
+                   f"--b\r\nContent-Type: message/delivery-status\r\n\r\nReporting-MTA: dns; g\r\n\r\nFinal-Recipient: rfc822; demo+sharma@example.com\r\nAction: {action}\r\n\r\n"
+                   f"--b\r\nContent-Type: text/rfc822-headers\r\n\r\nMessage-ID: {mid}\r\n\r\n--b--\r\n")
+    w.tick()
+    assert w.status("INV-101") == status
+
+
+def test_payment_advice_from_an_accounting_system_is_read(w):
+    w.start("INV-101")
+    w.reply("INV-101", "Paid. UTR ICICR52026120998812.", headers={"Auto-Submitted": "auto-generated"})
+    assert w.status("INV-101") == "AWAITING_CONFIRMATION"
+
+
+def test_newsletters_do_not_become_work(w):
+    w.mail.deliver(raw("Big sale", "news@shop.example", extra="List-Unsubscribe: <https://shop.example/u>\r\n"))
+    w.tick()
+    with db.tx() as s:
+        assert not s.scalar(select(Case)) and s.scalar(select(Message)).status == "IGNORED"
+        assert s.scalar(select(Event).where(Event.type == "email_ignored"))
+
+
+def test_a_forged_sender_is_not_acted_on(w):
+    w.start("INV-101")
+    w.reply("INV-101", "We will pay tomorrow", tick=False)
+    with db.tx() as s:
+        m = s.scalar(select(FakeMail).where(FakeMail.folder == "inbox"))
+        m.raw = "Authentication-Results: mx.google.com; dmarc=fail (p=REJECT) header.from=example.com\r\n" + m.raw
+    w.tick()
+    assert w.codes("INV-101") == ["unknown_sender"]
+
+
+def test_a_customer_cannot_move_the_date_for_ever(w):
+    w.start("INV-101")
+    for n, day in enumerate((24, 26, 28)):
+        w.worker.ai = ScriptedAI(reading("PROMISE", "pay", instalments=[inst(f"{day} December", f"2026-12-{day}")]))
+        w.reply("INV-101", f"We will pay on {day} December")
+        assert w.status("INV-101") == "PROMISED" and bool(w.case("INV-101")) == (n == 2)
+    assert w.codes("INV-101") == ["promise_moves"]
+
+
+def test_replies_written_below_or_between_the_quotes_are_kept():
+    text = "Hi\n\nOn Tue, 22 Dec 2026 Accounts wrote:\n> Dear Rakesh,\n>\n> INV-101 is due.\n\nWe dispute this.\n\n> Regards,\n> Accounts\n\nThanks"
+    assert "We dispute this." in strip_quotes(text) and "INV-101" not in strip_quotes(text)
+    html = parse("From: a@b.c\r\nContent-Type: text/html\r\n\r\n<p>Paid</p><div>On Tue, 22 Dec Accounts wrote:</div><blockquote><p>Dear R</p><p>INV-101 is due</p></blockquote>")
+    assert html.clean_text == "Paid"
+
+
+@pytest.mark.parametrize("error,expected", [
+    (smtplib.SMTPDataError(550, b"5.7.1 message rejected"), Refused), (smtplib.SMTPDataError(550, b"5.4.5 Daily user sending limit exceeded"), NotSent),
+    (smtplib.SMTPDataError(451, b"try later"), NotSent), (smtplib.SMTPRecipientsRefused({"a": (450, b"greylisted")}), NotSent),
+    (smtplib.SMTPRecipientsRefused({"a": (550, b"no such user")}), Refused)])
+def test_only_temporary_send_errors_are_repeated(monkeypatch, error, expected):
+    class Conn:
+        def send_message(self, _):
+            raise error
+
+        def quit(self):
+            pass
+    monkeypatch.setattr(GmailTransport, "_smtp", lambda self: Conn())
+    with pytest.raises(expected):
+        GmailTransport().send(transport.build_email(to="a@b.c", subject="s", body="b", message_id="<a@b>"))
+
+
+def test_a_failing_mail_server_is_tried_less_and_less_often(w, monkeypatch):
+    def fail(_):
+        raise NotSent("limit")
+    monkeypatch.setattr(w.mail, "send", fail)
+    import time
+    waits = []
+    w.start("INV-101")
+    for _ in range(3):
+        waits.append(w.worker.mail_backoff - time.monotonic())
+        w.worker.mail_backoff = 0
+        w.tick()
+    assert waits[0] < waits[1] < waits[2] and sent_count("INV-101", w) == 0
+
+
+def test_a_colleague_can_be_accepted_and_is_then_read(w):
+    from fastapi.testclient import TestClient
+
+    from app.api import app
+    w.start("INV-101")
+    w.reply("INV-101", "We will pay tomorrow", from_email="priya@sharma.example")
+    case = w.case("INV-101")
+    assert w.codes("INV-101") == ["unknown_sender"]
+    r = TestClient(app).post(f"/api/cases/{case.id}/act", json=dict(action="trust_sender", version=case.version))
+    assert r.status_code == 200, r.text
+    w.tick()
+    assert w.status("INV-101") == "PROMISED" and not w.case("INV-101")
+    w.reply("INV-101", "Paid. UTR ICICR52026120998812.", from_email="priya@sharma.example")
+    assert w.status("INV-101") == "AWAITING_CONFIRMATION"
+
+
+def test_a_question_reaches_a_person_while_chasing_continues(w):
+    w.start("INV-101")
+    w.worker.ai = ScriptedAI(reading("OTHER", "which bank account", sub_type="other"))
+    w.reply("INV-101", "which bank account should we use?")
+    assert w.codes("INV-101") == ["question"] and w.status("INV-101") == "CHASING"

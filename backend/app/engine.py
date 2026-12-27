@@ -46,6 +46,7 @@ REASONS = {  # code: (label, priority)
     "dispute": ("Dispute", HIGH),
     "paid": ("Says paid", HIGH),
     "stop_request": ("Asked us to stop", HIGH),
+    "promise_moves": ("Date keeps moving", MEDIUM),
     "promise_missed": ("Promise missed", HIGH),
     "unclear": ("Unclear reply", MEDIUM),
     "delivery": ("Email not delivered", MEDIUM),
@@ -58,6 +59,7 @@ REASONS = {  # code: (label, priority)
     "new_contact": ("New contact", LOW),
     "more_time": ("Wants more time", LOW),
     "invoice_copy": ("Wants an invoice copy", LOW),
+    "question": ("Asked a question", LOW),
 }
 INTENT_LABEL = {"PROMISE": "Promise to pay", "DISPUTE": "Dispute", "PAID": "Says paid", "OTHER": "Something else",
                 "UNCLEAR": "Unclear"}
@@ -271,6 +273,20 @@ def _paid_words(r: CheckedReading) -> str:
     return out
 
 
+MAX_DATE_MOVES = 2
+CHOSEN = "chosen by a person"
+
+
+def hold_siblings(s: Session, inv: Invoice, code: str, text: str, msg: Message | None, **data):
+    """Some news is about the address, not one invoice. Chasing also pauses on the customer's other invoices."""
+    for iid in s.scalars(select(Invoice.id).where(Invoice.customer_id == inv.customer_id, Invoice.id != inv.id, Invoice.status == CHASING).order_by(Invoice.id)).all():
+        other = lock_invoice(s, iid)
+        if other.status == CHASING:
+            add_case(s, other, code, text, message=msg, **({**data, "step": other.next_step or last_step()} if "step" in data else data))
+            transition(s, other, ON_HOLD, actor="agent", type="reply_acted", reason=text, rule="Problems with an address pause every invoice sent to it",
+                       message=msg, skip_reason="this address should not be emailed")
+
+
 def apply_reading(s: Session, inv: Invoice, r: CheckedReading, msg: Message | None, *, actor: str = "agent",
                   model: str | None = None, prompt_version: str | None = None, lessons: list[int] | None = None) -> str:
     """Turn one checked reading into one action on one invoice. Returns what happened, in plain words."""
@@ -323,6 +339,9 @@ def apply_reading(s: Session, inv: Invoice, r: CheckedReading, msg: Message | No
             case("follow_up", f"The customer now promises to pay {words}.", promise_date=first.due.isoformat(), promise_amount=first.amount)
             return note(f"Customer now promises {words}. Added to the open case.", "Replies to a case that is with a person join that case")
         save_promises(s, inv, r, msg)
+        moved = len(set(s.scalars(select(Promise.message_id).where(Promise.invoice_id == inv.id, Promise.message_id.is_not(None))))) - 1
+        if not by_person and moved >= MAX_DATE_MOVES:
+            case("promise_moves", f"The customer has now changed the payment date {moved} times. The new date is saved, but a person should look.")
         return move(PROMISED, f"Customer promised to pay {words}.", "A promise stops chasing until the promised day has passed",
                     f"customer promised {short_date(r.instalments[0].due)}")
 
@@ -357,7 +376,7 @@ def apply_reading(s: Session, inv: Invoice, r: CheckedReading, msg: Message | No
                     "Only a person can confirm a payment", "customer says they have paid")
 
     if r.intent == "UNCLEAR":
-        text = r.unclear_because or "This reply could mean more than one thing, and each would need a different action."
+        text = r.unclear_because or "This reply needs a person. It could mean more than one thing, or it isn't something the agent should answer."
         case("unclear", text)
         rule = "When unsure, stop and ask"
         return note(text, rule) if waiting else move(ON_HOLD, text, rule, "the last reply was unclear")
@@ -366,11 +385,15 @@ def apply_reading(s: Session, inv: Invoice, r: CheckedReading, msg: Message | No
     if r.sub_type == "stop_request":
         text = "The customer asked us to stop emailing this address."
         case("stop_request", text)
+        if not by_person:
+            hold_siblings(s, inv, "stop_request", f"The customer asked us to stop emailing this address, in a reply about {inv.invoice_no}.", msg)
         rule = "A stop request pauses chasing until a person decides"
         return note(text, rule) if waiting else move(ON_HOLD, text, rule, "customer asked us to stop")
     side = {"contact_change": ("new_contact", "The customer gave a different contact. It has not been changed."),
             "extension_request": ("more_time", "The customer asked for more time. No new date is agreed yet."),
             "document_request": ("invoice_copy", "The customer needs a document before they can process this.")}.get(r.sub_type)
+    if not side and r.sub_type in ("other", "acknowledgement") and msg and "?" in msg.clean_text:
+        side = ("question", "The customer asked something. The agent doesn't answer questions, so someone should.")
     if by_person:
         if status in (CHASING, PROMISED, NOT_STARTED):
             return note("Marked as needing no action. Nothing else changes.", "A person corrected the reading")
@@ -434,6 +457,30 @@ def check_finished_playbooks(s: Session):
 
 # ---------------------------------------------------------------- what a person can do
 
+def stranger(case: Case) -> str | None:
+    """The unknown address on this case, if there is exactly one and it wasn't forged."""
+    found = {r["data"].get("sender") for r in case.reasons if r["code"] == "unknown_sender"}
+    return found.pop() if len(found) == 1 else None
+
+
+def trust_sender(s: Session, case: Case):
+    """A person confirms a colleague's address. Their replies go back in the queue, and every check still applies."""
+    inv, email = lock_invoice(s, case.invoice_id), stranger(case)
+    if "trust_sender" not in {a["id"] for a in actions_for(s, case)}:
+        raise RuleError("That action isn't available for this case.")
+    customer = s.get(Customer, inv.customer_id, with_for_update=True)
+    customer.known_emails = sorted({*customer.known_emails, email})
+    messages = [s.get(Message, r["message_id"]) for r in case.reasons]
+    resolve_case(s, case, "trust_sender")
+    text = f"{email} confirmed as someone at {customer.name}. Their reply is read now."
+    if active_promises(s, inv):
+        transition(s, inv, PROMISED, actor="person", type="person_action", reason=text, rule="Only a person can accept a new sender")
+    else:
+        resume(s, inv, text, rule="Only a person can accept a new sender")
+    for m in messages:
+        m.status, m.match_method, m.invoice_nos = "NEW", CHOSEN, [inv.invoice_no]
+
+
 def actions_for(s: Session, case: Case) -> list[dict]:
     """The buttons on a case, each with the exact effect it will have. The API refuses anything not listed here."""
     inv = case.invoice
@@ -464,6 +511,9 @@ def actions_for(s: Session, case: Case) -> list[dict]:
         return out + ([resume_("Dispute resolved")] if disputed else []) + [close]
     if st == DISPUTED:
         return [resume_("Resolved, resume chasing"), close, agree]
+    if st == ON_HOLD and codes == {"unknown_sender"} and (sender := stranger(case)):
+        return [dict(id="trust_sender", label="Yes, this is them", effect=f"The reply is read now, and {sender} is accepted for this customer from now on."),
+                resume_("Ignore it, resume chasing"), close]
     if st == ON_HOLD:
         if codes & {"delivery", "send_unknown"}:
             return [dict(id="retry", label="Send it again", effect="Starts a new round from the step that failed, sent right away."), contact, close]
@@ -488,6 +538,7 @@ def suggested_action(case: Case) -> str:
         "dispute": "Check the claim with the warehouse or sales team.",
         "paid": "Look for the payment in the bank statement.",
         "stop_request": "Find the right contact for this customer, or call them.",
+        "promise_moves": "Call them. A date that keeps moving is often a dispute or a cash problem.",
         "promise_missed": "Check whether the money arrived. If not, resume chasing or call.",
         "unclear": "Read the message and choose what it means.",
         "delivery": "The address may be wrong. Ask the customer for the right one.",
@@ -499,6 +550,7 @@ def suggested_action(case: Case) -> str:
         "unmatched": "Choose the invoice this belongs to, or ignore it.",
         "new_contact": "Confirm the new contact before changing it.",
         "more_time": "Agree a date if the request is reasonable.",
+        "question": "Answer them, then mark this handled.",
         "invoice_copy": "Send the document, then mark this handled.",
     }[primary_reason(case)["code"]]
 

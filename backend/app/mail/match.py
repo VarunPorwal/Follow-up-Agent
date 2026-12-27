@@ -20,7 +20,7 @@ class Match:
 
 
 def match(s: Session, m: ParsedMail) -> Match:
-    known = s.scalars(select(Customer).where(Customer.email == m.from_email)).all()
+    known = s.scalars(select(Customer).where((Customer.email == m.from_email) | Customer.known_emails.contains([m.from_email]))).all()
     out, method = None, None
     if m.token and (out := s.scalar(select(Outbox).where(Outbox.token == m.token))):
         method = "reply token"
@@ -52,5 +52,5 @@ def match(s: Session, m: ParsedMail) -> Match:
         invoices = sorted({i.id: i for i in [*invoices, *own]}.values(), key=lambda i: i.invoice_no)
 
     base = get_settings().customer_email
-    ok = m.from_email == customer.email or (method == "reply token" and m.from_email == base)
-    return Match(customer, invoices, out, method, ok, foreign)
+    ok = m.from_email in (customer.email, *customer.known_emails) or (method == "reply token" and m.from_email == base)
+    return Match(customer, invoices, out, method, ok and not m.forged, foreign)

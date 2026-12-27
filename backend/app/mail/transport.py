@@ -15,6 +15,10 @@ from ..db import tx
 from ..models import FakeMail
 
 
+BATCH = 25
+MAX_BYTES = 2_000_000
+
+
 class NotSent(Exception):
     """The server never accepted the email, so trying again is safe."""
 
@@ -104,8 +108,15 @@ class GmailTransport:
         try:
             conn.send_message(msg)
         except smtplib.SMTPRecipientsRefused as e:
+            if all(code < 500 for code, _ in e.recipients.values()):
+                raise NotSent("The mail server asked us to try this address later.") from e
             raise Refused("The mail server refused this address.") from e
-        except (smtplib.SMTPSenderRefused, smtplib.SMTPDataError) as e:
+        except smtplib.SMTPDataError as e:
+            # Only this email is refused, unless it is a sending limit. Trying it again would block every email behind it.
+            if e.smtp_code >= 500 and b"5.4.5" not in (e.smtp_error or b"") and b"limit" not in (e.smtp_error or b"").lower():
+                raise Refused(f"The mail server refused this email (code {e.smtp_code}).") from e
+            raise NotSent(f"The mail server didn't accept the email (code {e.smtp_code}).") from e
+        except smtplib.SMTPSenderRefused as e:
             raise NotSent(f"The mail server didn't accept the email (code {e.smtp_code}).") from e
         except (OSError, smtplib.SMTPException) as e:
             raise Ambiguous(f"The connection broke while sending ({type(e).__name__}).") from e
@@ -130,15 +141,23 @@ class GmailTransport:
                 # If the server renumbered the mailbox, re-read recent mail. Message-ID stops duplicates.
                 last = int(uid) if old_validity == validity else max(0, st["UIDNEXT"] - 200)
             out = []
-            # PEEK leaves mail unread. "n:*" always returns at least the newest message, so filter by hand.
-            ok, parts = box.client.uid("fetch", f"{last + 1}:*", "(UID BODY.PEEK[])")
+            # "n:*" always returns at least the newest message, so filter by hand.
+            ok, parts = box.client.uid("fetch", f"{last + 1}:*", "(UID)")
+            waiting = sorted(u for p in parts if isinstance(p, bytes) and (m := re.search(rb"UID (\d+)", p)) and (u := int(m[1])) > last)
+            if ok != "OK":
+                raise NotSent("The inbox could not be read.")
+            if not waiting:
+                return [], f"{validity}:{last}"
+            # A few at a time and without the bulk of attachments, so a backlog can't fill the memory. PEEK leaves mail unread.
+            batch = ",".join(map(str, waiting[:BATCH]))
+            ok, parts = box.client.uid("fetch", batch, f"(UID BODY.PEEK[]<0.{MAX_BYTES}>)")
             if ok != "OK":
                 raise NotSent("The inbox could not be read.")
             for part in parts:
                 if isinstance(part, tuple) and (uid := re.search(rb"UID (\d+)", part[0])) and int(uid[1]) > last:
                     out.append((f"{validity}:{int(uid[1])}", part[1].decode("latin-1").replace("\x00", "")))
             out.sort(key=lambda t: int(t[0].split(":")[1]))
-            top = int(out[-1][0].split(":")[1]) if out else last
+            top = waiting[:BATCH][-1]
             return out, f"{validity}:{top}"
 
     def was_sent(self, message_id: str) -> bool:

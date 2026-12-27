@@ -169,6 +169,12 @@ def act(case_id: int, body: ActIn):
             msg.invoice_nos, msg.customer_id, msg.match_method, msg.status = [inv.invoice_no], inv.customer_id, CHOSEN, "NEW"
             log(s, "person_action", f"Unmatched reply linked to {inv.invoice_no}.", inv=inv, actor="person", message=msg)
             return {"undo_id": None}
+        if body.action == "trust_sender":
+            c = s.scalar(select(Case).where(Case.id == case_id).with_for_update(of=Case))
+            if not c or c.status != "OPEN" or c.version != body.version:
+                raise Conflict("This case changed while you were looking at it. Here is the latest version.")
+            engine.trust_sender(s, c)
+            return {"undo_id": None}
         u = engine.act(s, case_id, body.action, version=body.version, note=body.note, amount=body.amount, settle_rest=body.settle_rest, due=body.due,
                        email=body.email, contact_name=body.contact_name)
         return {"undo_id": u.id if u else None, "label": u.label if u else None}

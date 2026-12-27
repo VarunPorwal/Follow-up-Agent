@@ -53,13 +53,13 @@ As shipped, email is pretend and a simple keyword reader stands in for the AI. W
 | Command | What it does |
 |---|---|
 | `make demo-reply N=8` | Sends sample reply 8 as the customer. That invoice must have been emailed first |
-| `make test` | 104 tests, no keys needed |
+| `make test` | 123 tests, no keys needed |
 | `make eval` | Measures the AI and writes `backend/evals/report.md`. About 170 Gemini calls |
 | `make crash` | Kills the backend without warning, then starts it again |
 | `make reset` | Deletes everything and reloads the 43 invoices |
 | `make logs`, `make down` | Follow the backend log; stop everything |
 
-On Gemini's free tier, set `EVAL_RPM=14` in `.env` before `make eval`, so it stays under the per-minute limit. It then takes about 12 minutes.
+On Gemini's free tier, set `EVAL_RPM=10` in `.env` before `make eval`, so it stays under the per-minute limit. It then takes about 18 minutes.
 
 ## How it works
 
@@ -142,6 +142,38 @@ The report has every failure and every wrong action: [`backend/evals/report.md`]
 - **Reply 32** pays one amount against three invoices without a split. The amount stays with the customer. The agent points out that it equals two of the invoices exactly, but doesn't assume so.
 
 **Model.** The default is `gemini-3.5-flash-lite`, not `gemini-3.8-flash` as first planned. The larger model's free tier allowed 20 calls a day, too few for one evaluation. With billing on, change `GEMINI_MODEL` and run `make eval` again.
+
+## With real people
+
+Handled, and covered by `backend/tests/test_production.py`:
+
+| What happens | What the agent does |
+|---|---|
+| A colleague replies from another address | Holds it. One click on "Yes, this is them" reads the reply and accepts that address from then on |
+| Someone asks us to stop, or an address bounces | Pauses every invoice that emails that address, not just the one |
+| The customer asks a question | Puts it in front of a person. The playbook carries on |
+| The reply mentions lawyers, insolvency, a death or illness | The prompt sends it to a person, and chasing pauses |
+| One reply says different things about different invoices | The prompt sends it to a person |
+| The payment date keeps moving | Saves each new date, and tells a person after the second change |
+| The reply is written below or between the quoted lines | Reads it, and leaves our own words out |
+| An accounting system sends payment advice | Reads it, although it is marked as automatic |
+| A newsletter or security alert arrives | Ignores it, and logs that |
+| Gmail says the sender is forged | Doesn't read it. A person decides |
+| One email is broken or huge | Keeps it for a person. The rest of the inbox carries on |
+| Gemini is busy or over its per-minute limit | The reply waits up to five minutes and is tried again. Nothing is sent to that customer meanwhile |
+| Gemini's daily limit is used up | Replies go to a person at once |
+| Gmail refuses to send, or its daily limit is reached | Tries again after longer and longer waits. One bad email can't block the others |
+
+Still needed before emailing real customers:
+
+1. **Real addresses and time.** On purpose, the agent can only email the test inbox, and its clock is simulated. Both must be changed deliberately, with office hours and holidays added.
+2. **Payments from the bank or accounts system.** Until then, someone who paid without replying is still chased until a person records the payment.
+3. **Gemini's paid tier.** Google may use free-tier content to improve its products, so don't send real customer emails through it.
+4. **A company email domain** with SPF, DKIM and DMARC. Reminders from a personal Gmail address often land in spam, and Gmail limits how many you can send in a day.
+5. **A check of the agent's spam folder.** It reads only the inbox. Add a Gmail filter that never sends mail for the agent's address to spam.
+6. **One email per customer.** A customer with three overdue invoices now gets three emails.
+7. **Named users, alerts and backups.** Actions are logged as "person", nobody is notified about new cases, and replies are kept for ever.
+8. **Invoice import.** Invoices load once from the CSV, in whole rupees only.
 
 ## Five-minute demo
 

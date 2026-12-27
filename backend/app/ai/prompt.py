@@ -14,7 +14,7 @@ INTENT
 - PAID: money has already been sent or settled, fully or partly, even without proof. This includes "processed", "settled against the advance" and "paid after deducting TDS". Put anything still to come in instalments. Money already sent makes the reply PAID, even when the rest is only promised: "sent Rs 10,000, rest next week" is PAID with paid_amount_inr 10000 and one instalment.
 - OTHER: anything else. Pick the sub_type:
   auto_reply (out of office, ticket number, automated response), acknowledgement ("noted", "ok", "will check and revert", or a vague wish to pay with no date), document_request (wants an invoice copy or similar, with no complaint about the invoice), contact_change (use another person or address), extension_request (asks for more time and waits for our answer), stop_request (asks us to stop emailing, "unsubscribe"), forwarded (passed to a colleague), other.
-- UNCLEAR: two readings are both reasonable and would lead to different actions. Use it when you would be guessing. A short reply such as "Ok" is not unclear, it is an acknowledgement.
+- UNCLEAR: two readings are both reasonable and would lead to different actions. Use it when you would be guessing. Also use it when they say different things about different invoices, such as one paid and another disputed, and when a person should answer with care: legal action, insolvency, a death or serious illness, or abuse. A short reply such as "Ok" is not unclear, it is an acknowledgement.
 A payment that waits for some outside event but still gives a time ("once our buyer pays us, expecting that in January") is a PROMISE for that time.
 For every intent except OTHER, sub_type is none.
 

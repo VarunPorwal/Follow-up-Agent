@@ -8,6 +8,7 @@ from datetime import timedelta
 
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.exc import DataError
 
 from .clock import real_now, system
 from .config import get_settings
@@ -15,7 +16,7 @@ from .db import tx
 from .engine import check_finished_playbooks, check_promises
 from .mail.transport import NotSent, transport
 from .models import Message, WorkerLease
-from .pipeline import give_up, process, store
+from .pipeline import AIWait, give_up, process, store, store_unreadable
 from .sender import due_invoices, recover, send_one
 
 logger = logging.getLogger("worker")
@@ -30,6 +31,8 @@ class Worker:
         self.has_lease = False
         self.next_poll = 0.0
         self.mail_backoff = 0.0
+        self.mail_failures = 0
+        self.ai_backoff = 0.0
         self.poll_seconds = 0 if get_settings().mail_mode == "fake" else get_settings().inbox_poll_seconds
 
     # -- lease
@@ -56,6 +59,12 @@ class Worker:
             return
         with tx() as s:
             cursor = system(s).mail_cursor
+        more = True
+        while more:
+            cursor, more = self.fetch_batch(cursor)
+        self.next_poll = time.monotonic() + self.poll_seconds
+
+    def fetch_batch(self, cursor: str | None) -> tuple[str, bool]:
         try:
             if cursor is None:
                 items, cursor = [], self.mailbox.cursor()
@@ -68,19 +77,29 @@ class Worker:
                 system(s, lock=True).mail_error = f"Can't read the inbox ({type(e).__name__})."
             raise NotSent("inbox unavailable") from e
         for uid, raw in items:
-            store(raw, uid)
+            try:
+                store(raw, uid)
+            except (ValueError, LookupError, TypeError, AttributeError, RecursionError, DataError) as e:
+                # An email we can't even parse. Keep it for a person, so it can't block the ones behind it.
+                logger.warning("Email %s could not be parsed: %s", uid, type(e).__name__)
+                store_unreadable(raw, uid)
         # The cursor moves only after everything is saved, so a crash here re-reads instead of losing mail.
         with tx() as s:
             sys = system(s, lock=True)
             sys.mail_cursor, sys.last_inbox_check, sys.mail_error = cursor, real_now(), None
-        self.next_poll = time.monotonic() + self.poll_seconds
+        return cursor, bool(items)
 
     def process_new(self):
+        if time.monotonic() < self.ai_backoff:
+            return  # unread replies wait, and nothing is sent to those customers meanwhile
         with tx() as s:
             ids = list(s.scalars(select(Message.id).where(Message.status == "NEW").order_by(Message.id)))
         for mid in ids:
             try:
                 process(mid, self.ai)
+            except AIWait:
+                self.ai_backoff = time.monotonic() + 20
+                return
             except Exception:  # noqa: BLE001 - one bad email must not block the rest
                 logger.exception("Reply %s failed", mid)
                 give_up(mid)
@@ -105,10 +124,13 @@ class Worker:
                 for iid in due:
                     if self.stop_event.is_set() or not self.has_lease:
                         return
-                    send_one(iid, self.mailbox, self.id)
+                    if send_one(iid, self.mailbox, self.id):
+                        self.mail_failures = 0
             except NotSent as e:
                 logger.warning("Sending will be tried again: %s", e)
-                self.mail_backoff = time.monotonic() + 10
+                # Wait longer each time, up to ten minutes. Hammering a mail server gets the account locked.
+                self.mail_failures += 1
+                self.mail_backoff = time.monotonic() + min(600, 5 * 2 ** self.mail_failures)
         if inbox_ok:
             with tx() as s:
                 check_promises(s)
