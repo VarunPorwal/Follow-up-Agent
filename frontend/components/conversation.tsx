@@ -41,7 +41,7 @@ export function ReadingTrace({ m, open }: { m: ReplyItem; open?: boolean }) {
     <details open={open} className="group mt-3 rounded-md border bg-paper/60 text-[13px]">
       <summary className="flex list-none items-center gap-2 px-3 py-2 [&::-webkit-details-marker]:hidden">
         <span className="font-medium">How the agent read this</span>
-        <span className="min-w-0 truncate text-mute">{r ? <>{readingSummary(r)}{r.checks.length > 0 && `. ${passed} of ${r.checks.length} checks passed`}</> : m.outcome}</span>
+        {r && (!r.accepted || passed < r.checks.length) && <span className="font-medium text-disputed">Checks failed</span>}
         <ChevronDown size={15} className="ml-auto shrink-0 text-mute transition-transform group-open:rotate-180" />
       </summary>
       <ol className="border-t px-3 pt-3">
@@ -60,6 +60,7 @@ export function ReadingTrace({ m, open }: { m: ReplyItem; open?: boolean }) {
         )}
         {person && <Row name="Corrected">A person chose this reading.</Row>}
         {r?.model === "unavailable" && <Row name="Read">{r.error}</Row>}
+        {r?.accepted && r.intent && <Row name="Understood">{readingSummary(r)}</Row>}
         <Row name="Decided" last>{m.outcome}</Row>
       </ol>
     </details>
@@ -74,11 +75,10 @@ function Email({ e }: { e: EmailItem }) {
         <i aria-hidden className="size-[9px] shrink-0 rounded-full bg-ink" />
         <span className="font-medium">{e.step}{e.round > 1 && `, round ${e.round}`}</span>
         {state && <span className="font-medium text-hold">{state}</span>}
-        <span className="min-w-0 truncate text-mute">to {e.to}</span>
         <time className="ml-auto shrink-0 text-[13px] text-mute">{e.at && dayAndTime(e.at)}</time>
         <ChevronDown size={15} className="shrink-0 text-mute transition-transform group-open:rotate-180" />
       </summary>
-      <div className="border-t px-3.5 py-3"><p className="mb-2 font-medium">{e.subject}</p><p className="max-w-[62ch] whitespace-pre-wrap">{e.body}</p></div>
+      <div className="border-t px-3.5 py-3"><p className="mb-2 font-medium">{e.subject}<span className="block text-[13px] font-normal text-mute">To {e.to}</span></p><p className="max-w-[62ch] whitespace-pre-wrap">{e.body}</p></div>
     </details>
   );
 }

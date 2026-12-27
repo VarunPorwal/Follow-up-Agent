@@ -8,7 +8,7 @@ import { useToast } from "./actions";
 import { usePanel } from "./shell";
 import { Sheet } from "./ui/sheet";
 
-const SUGGESTED = ["INV-101", "INV-103", "INV-104", "INV-118", "INV-136"];
+export const SUGGESTED = ["INV-101", "INV-103", "INV-104", "INV-118", "INV-136"];
 
 export function StartPanel({ onStarted, only }: { onStarted?: () => void; only?: string }) {
   const { data } = useData<InvoiceRow[]>("invoices");

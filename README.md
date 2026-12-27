@@ -53,7 +53,7 @@ As shipped, email is pretend and a simple keyword reader stands in for the AI. W
 | Command | What it does |
 |---|---|
 | `make demo-reply N=8` | Sends sample reply 8 as the customer. That invoice must have been emailed first |
-| `make test` | 122 tests, no keys needed |
+| `make test` | 124 tests, no keys needed |
 | `make eval` | Measures the AI and writes `backend/evals/report.md`. About 170 Gemini calls |
 | `make crash` | Kills the backend without warning, then starts it again |
 | `make reset` | Deletes everything and reloads the 43 invoices |
@@ -91,11 +91,13 @@ Workspace (Next.js) ──▶ API + worker (FastAPI) ──▶ Postgres
 
 ### The workspace
 
-- **Needs attention** shows the customer's words with the agent's evidence highlighted. Each button says exactly what will happen, and most actions can be undone for 10 seconds.
-- **All invoices** draws each chase as a track: emails, replies and promises move past a fixed "now" line.
-- **Activity** gives the reason for everything sent, skipped, read or changed.
-- **Evals** shows the last evaluation report.
-- Keys: `J` and `K` move, `1` to `4` act, `Z` undoes, `Ctrl K` or `⌘K` searches.
+It shows one decision at a time and keeps the rest a click away.
+
+- **Needs attention** shows the customer's words with the agent's evidence highlighted, one question and the two likeliest answers. **More options** has the other actions and "The agent read this wrong". **View details** has the reasoning, the timeline and the emails. Most actions can be undone for 10 seconds.
+- **All invoices** groups them by who acts next: needs a decision, in progress, not started, finished.
+- **Activity** has one line for everything sent, skipped, read or changed. Open a line for the evidence and the rule.
+- **The ⋯ menu** has the demo controls (reply as a customer, clock speed), search, pausing all email and the evaluation report.
+- Keys: `J` and `K` move, `1` to `4` act, `Z` undoes, `R` replies as a customer, `Ctrl K` or `⌘K` searches.
 
 ## How well it reads
 

@@ -20,6 +20,7 @@ class Settings(BaseSettings):
     ai_mode: Literal["fake", "gemini"] = "fake"
     gemini_api_key: str = ""
     gemini_model: str = "gemini-3.5-flash-lite"
+    gemini_fallback_model: str = "gemini-3.1-flash-lite"  # used only when today's quota for the main model is spent
     # "sdk" is the official google-genai client. "bearer" calls Google's OpenAI-compatible
     # endpoint, for environments where a proxy adds the key as an Authorization header.
     gemini_transport: Literal["sdk", "bearer"] = "sdk"

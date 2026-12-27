@@ -3,12 +3,12 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { Command } from "cmdk";
-import { Dialog } from "radix-ui";
-import { CircleAlert, MailX, MessageSquareReply, Pause, Play, Search, Send } from "lucide-react";
+import { Dialog, DropdownMenu } from "radix-ui";
+import { Check, ChevronRight, CircleAlert, Ellipsis, MailX, Pause, Play, Send } from "lucide-react";
 import { api, StateContext, useData, useSimNow } from "@/lib/data";
 import type { AppState, InvoiceRow } from "@/lib/types";
 import { cn } from "@/lib/cn";
-import { clockTime, duration, longDay, rs, shortDay } from "@/lib/format";
+import { clockTime, longDay, rs, shortDay } from "@/lib/format";
 import { ToastProvider, typing, useToast } from "./actions";
 import { StatusChip } from "./status";
 import { InvoiceSheet } from "./invoice-sheet";
@@ -43,7 +43,7 @@ function Workspace({ children }: { children: React.ReactNode }) {
         <a href="#main" className="btn fixed top-2 left-2 z-[70] -translate-y-16 focus:translate-y-0">Skip to content</a>
         <Header />
         <Notices state={state} unreachable={!!error} />
-        <main id="main" className="mx-auto max-w-[1440px] px-4 pb-24 sm:px-6">{children}</main>
+        <main id="main" className="mx-auto max-w-[1240px] px-4 pb-24 sm:px-6">{children}</main>
         <InvoiceSheet />
         <ReplySheet />
         <StartSheet />
@@ -56,28 +56,22 @@ function Workspace({ children }: { children: React.ReactNode }) {
 function Header() {
   const { data: state } = useData<AppState>("state");
   const path = usePathname();
-  const { openReply } = usePanel();
-  const tabs = [["/", "Needs attention"], ["/invoices", "All invoices"], ["/activity", "Activity"], ...(state?.has_evals ? [["/evals", "Evals"]] : [])];
+  const tabs: [string, string, string][] = [["/", "Needs attention", "Decide"], ["/invoices", "All invoices", "Invoices"], ["/activity", "Activity", "Activity"]];
   return (
-    <header className="sticky top-0 z-30 border-b bg-card/95 backdrop-blur-sm">
-      <div className="mx-auto flex max-w-[1440px] flex-wrap items-center gap-x-5 px-4 sm:px-6">
-        <Link href="/" className="flex items-center gap-2 py-3 font-semibold tracking-tight whitespace-nowrap">
-          <svg width="20" height="20" viewBox="0 0 32 32" aria-hidden><rect width="32" height="32" rx="7" fill="#17212B" /><rect x="6" y="14" width="20" height="4" fill="#FFE45C" /><path d="M20 7v18" stroke="#fff" strokeWidth="2.5" /></svg>
-          Follow-Up
+    <header className="sticky top-0 z-30 bg-desk text-white">
+      <div className="mx-auto flex h-14 max-w-[1240px] items-center px-4 sm:gap-x-2 sm:px-6">
+        <Link href="/" aria-label="Follow-Up, home" className="mr-1.5 shrink-0 sm:mr-4 focus-visible:outline-marker">
+          <svg width="26" height="26" viewBox="0 0 32 32" aria-hidden><rect width="32" height="32" rx="7" fill="#17212B" /><rect x="6" y="14" width="20" height="4" fill="#FFE45C" /><path d="M20 7v18" stroke="#fff" strokeWidth="2.5" /></svg>
         </Link>
-        <nav aria-label="Pages" className="order-3 -mx-4 flex w-screen overflow-x-auto px-4 sm:mx-0 sm:w-auto sm:px-0 lg:order-none">
-          {tabs.map(([href, label]) => (
-            <Link key={href} href={href} aria-current={path === href ? "page" : undefined} className={cn("relative flex items-center gap-2 px-3 py-3.5 font-medium whitespace-nowrap text-mute hover:text-ink", path === href && "text-ink after:absolute after:inset-x-3 after:bottom-0 after:h-[3px] after:bg-marker")}>
-              {label}
-              {href === "/" && !!state?.attention && <span className="min-w-5 rounded-full bg-ink px-1.5 text-center text-xs leading-5 font-semibold text-white">{state.attention}</span>}
+        <nav aria-label="Pages" className="flex h-full">
+          {tabs.map(([href, label, short]) => (
+            <Link key={href} href={href} aria-label={label} aria-current={path === href ? "page" : undefined} className={cn("relative flex items-center gap-1.5 px-1.5 font-medium whitespace-nowrap text-white/70 hover:text-white focus-visible:outline-marker sm:px-3", path === href && "text-white after:absolute after:inset-x-2 after:bottom-0 after:h-1 after:bg-marker sm:after:inset-x-3")}>
+              <span className="sm:hidden">{short}</span><span className="max-sm:hidden">{label}</span>
+              {href === "/" && !!state?.attention && <span className="min-w-5 rounded-full bg-marker px-1.5 text-center text-xs leading-5 font-semibold text-ink">{state.attention}</span>}
             </Link>
           ))}
         </nav>
-        <div className="ml-auto flex items-center gap-1.5 py-2">
-          <Clock state={state} />
-          <button className="btn btn-quiet hidden px-2.5 md:inline-flex" onClick={() => dispatchEvent(new Event("open-palette"))} aria-label="Search and commands"><Search size={17} /><kbd className="font-mono text-xs text-mute">⌘K</kbd></button>
-          <button className="btn" onClick={() => openReply()}><MessageSquareReply size={16} /><span className="hidden sm:inline">Reply as customer</span></button>
-        </div>
+        <div className="ml-auto flex items-center"><Clock state={state} /><Menu state={state} /></div>
       </div>
     </header>
   );
@@ -86,19 +80,44 @@ function Header() {
 function Clock({ state }: { state?: AppState }) {
   const now = useSimNow(200);
   const { failed, done } = useToast();
-  if (!state || !now) return <div className="h-9 w-56" />;
-  const set = async (body: object) => { try { await api("clock", body); done("paused" in body ? (body.paused ? "Clock paused. Nothing becomes due while it's stopped." : "Clock running.") : "Speed changed."); } catch (e) { failed(e); } };
+  if (!state || !now) return <div className="h-9 w-24" />;
+  const flip = async () => { try { await api("clock", { paused: !state.paused }); done(state.paused ? "Clock running." : "Clock paused. Nothing becomes due while it's stopped."); } catch (e) { failed(e); } };
   return (
-    <div className={cn("flex h-9 items-center rounded-md border pr-1 pl-1", state.paused && "bg-hold-soft/60")}>
-      <button onClick={() => set({ paused: !state.paused })} aria-label={state.paused ? "Start the clock" : "Pause the clock"} className="grid size-7 place-items-center rounded text-ink hover:bg-ink/7">{state.paused ? <Play size={15} fill="currentColor" /> : <Pause size={15} fill="currentColor" />}</button>
-      <time className={cn("px-1.5 whitespace-nowrap", state.paused ? "sm:w-[10.4rem]" : "w-[7rem]")} title={`${longDay(now)}, simulated`}><b className="font-semibold">{shortDay(now)}</b> <span className="font-mono text-[13px] text-mute">{clockTime(now)}</span>{state.paused && <span className="ml-1.5 text-xs font-medium text-hold max-sm:sr-only">paused</span>}</time>
-      <label className="hidden sm:block"><span className="sr-only">Speed</span>
-        <select value={state.day_seconds} onChange={(e) => set({ day_seconds: +e.target.value })} className="h-7 rounded border-l bg-transparent pl-2 text-[13px] text-mute hover:text-ink">
-          {!SPEEDS.some(([s]) => s === state.day_seconds) && <option value={state.day_seconds}>1 day = {duration(state.day_seconds)}</option>}
-          {SPEEDS.map(([s, l]) => <option key={s} value={s}>{l}</option>)}
-        </select>
-      </label>
-    </div>
+    <button onClick={flip} aria-label={state.paused ? "Start the clock" : "Pause the clock"} title={`${longDay(now)}, ${clockTime(now)}. Simulated time.`} className={cn("flex h-10 items-center gap-1.5 rounded-full px-1.5 font-medium hover:bg-white/12 sm:gap-2 sm:px-3 focus-visible:outline-marker", state.paused && "text-marker")}>
+      {state.paused ? <Play size={15} fill="currentColor" /> : <Pause size={15} fill="currentColor" />}<time className="whitespace-nowrap">{shortDay(now)}</time>
+    </button>
+  );
+}
+
+/** Controls that most visits never need. */
+function Menu({ state }: { state?: AppState }) {
+  const { go, openReply } = usePanel();
+  const router = useRouter();
+  const { failed, done } = useToast();
+  const post = (path: string, body: object, text: string) => async () => { try { await api(path, body); done(text); } catch (e) { failed(e); } };
+  const item = "flex min-h-10 cursor-pointer items-center gap-3 rounded-md px-3 outline-none data-[highlighted]:bg-[#e9f2f2]";
+  const M = DropdownMenu;
+  return (
+    <M.Root>
+      <M.Trigger aria-label="More" className="-mr-2 grid size-10 place-items-center rounded-full hover:bg-white/12 focus-visible:outline-marker"><Ellipsis size={20} /></M.Trigger>
+      <M.Portal>
+        <M.Content align="end" sideOffset={6} className="rise z-50 w-64 rounded-lg bg-white p-1.5 text-ink shadow-[0_18px_50px_rgb(3_30_34/.3)]">
+          {state?.can_simulate && <M.Item className={item} onSelect={() => openReply()}>Reply as a customer<kbd className="ml-auto font-mono text-xs text-mute">R</kbd></M.Item>}
+          <M.Item className={item} onSelect={() => go({ start: "1" })}>Start chasing more</M.Item>
+          <M.Item className={item} onSelect={() => setTimeout(() => dispatchEvent(new Event("open-palette")), 0)}>Search<kbd className="ml-auto font-mono text-xs text-mute">⌘K</kbd></M.Item>
+          <M.Sub>
+            <M.SubTrigger className={item}>Clock speed<ChevronRight size={15} className="ml-auto text-mute" /></M.SubTrigger>
+            <M.Portal><M.SubContent sideOffset={4} collisionPadding={12} className="z-50 w-48 rounded-lg bg-white p-1.5 shadow-[0_18px_50px_rgb(3_30_34/.3)]">
+              <M.RadioGroup value={String(state?.day_seconds)} onValueChange={(v) => void post("clock", { day_seconds: +v }, "Speed changed.")()}>
+                {SPEEDS.map(([s, l]) => <M.RadioItem key={s} value={String(s)} className={cn(item, "justify-between data-[state=checked]:font-semibold")}>{l}<M.ItemIndicator><Check size={15} /></M.ItemIndicator></M.RadioItem>)}
+              </M.RadioGroup>
+            </M.SubContent></M.Portal>
+          </M.Sub>
+          {state && <M.Item className={item} onSelect={post("sending", { paused: !state.sending_paused }, state.sending_paused ? "Sending is on again." : "All sending paused.")}>{state.sending_paused ? "Turn sending on" : "Pause all sending"}</M.Item>}
+          {state?.has_evals && <M.Item className={item} onSelect={() => router.push("/evals")}>How well it reads</M.Item>}
+        </M.Content>
+      </M.Portal>
+    </M.Root>
   );
 }
 
@@ -110,7 +129,7 @@ function Notices({ state, unreachable }: { state?: AppState; unreachable: boolea
   else if (state) {
     if (!state.worker_alive) list.push({ text: "The agent isn't running, so no email is being sent or read.", bad: true });
     if (state.mail_error) list.push({ text: `${state.mail_error} The agent keeps trying.`, bad: true });
-    if (state.ai_error) list.push({ text: `${state.ai_error} Replies go to a person until it answers.`, bad: true });
+    if (state.ai_error) list.push({ text: `${state.ai_error}`, bad: true });
     if (state.sending_paused) list.push({
       text: state.emails_this_run >= state.max_emails ? `Sending stopped at the safety limit of ${state.max_emails} emails.` : "All sending is paused. Replies are still read.",
       action: <button className="btn btn-primary min-h-7 px-2.5" onClick={async () => { try { await api("sending", { paused: false }); done("Sending is on again."); } catch (e) { failed(e); } }}><Send size={14} />Turn sending on</button>,
@@ -121,7 +140,7 @@ function Notices({ state, unreachable }: { state?: AppState; unreachable: boolea
     <div role="status" className="border-b bg-card">
       {list.map((n) => (
         <div key={n.text} className={cn("px-4 sm:px-6", n.bad ? "bg-disputed-soft text-disputed" : "bg-hold-soft text-hold")}>
-          <p className="mx-auto flex max-w-[1440px] flex-wrap items-center gap-2.5 py-2 font-medium">{n.bad ? <CircleAlert size={16} /> : <MailX size={16} />}{n.text}{n.action}</p>
+          <p className="mx-auto flex max-w-[1240px] flex-wrap items-center gap-2.5 py-2 font-medium">{n.bad ? <CircleAlert size={16} /> : <MailX size={16} />}{n.text}{n.action}</p>
         </div>
       ))}
     </div>
@@ -138,12 +157,14 @@ function Palette() {
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.key.toLowerCase() === "k" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); setOpen((o) => !o); }
-      if (e.key === "/" && !typing(e)) { e.preventDefault(); setOpen(true); }
+      if (e.metaKey || e.ctrlKey || e.altKey || typing(e) || document.querySelector('[role="dialog"], [role="menu"]')) return;
+      if (e.key === "/") { e.preventDefault(); setOpen(true); }
+      if (e.key === "r") { e.preventDefault(); openReply(); }
     };
     const show = () => setOpen(true);
     addEventListener("keydown", key); addEventListener("open-palette", show);
     return () => { removeEventListener("keydown", key); removeEventListener("open-palette", show); };
-  }, []);
+  }, [openReply]);
   const run = (f: () => unknown) => () => { setOpen(false); void f(); };
   const post = (path: string, body: object, text: string) => run(async () => { try { await api(path, body); done(text); } catch (e) { failed(e); } });
   const item = "flex cursor-pointer items-center gap-3 rounded-md px-3 py-2 data-[selected=true]:bg-paper";

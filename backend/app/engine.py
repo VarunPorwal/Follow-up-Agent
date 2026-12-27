@@ -1,6 +1,6 @@
 """The rules. AI output never reaches this file unchecked, and only this file changes an invoice's status."""
 from dataclasses import dataclass, field
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -538,7 +538,7 @@ def allowed_address(email: str) -> bool:
 
 def _snapshot(s: Session, inv: Invoice) -> dict:
     case = s.scalar(select(Case).where(Case.invoice_id == inv.id, Case.status == "OPEN"))
-    iso = lambda d: d.isoformat() if d else None
+    iso = lambda d: d.astimezone(timezone.utc).isoformat() if d else None  # one time zone, so before and after can be compared
     return dict(status=inv.status, received=inv.received, round=inv.round, next_step=inv.next_step,
                 next_action_at=iso(inv.next_action_at), chase_started_at=iso(inv.chase_started_at),
                 closing_note=inv.closing_note, email=inv.customer.email, case_id=case.id if case else None,

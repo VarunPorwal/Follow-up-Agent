@@ -5,13 +5,14 @@
   --font-serif: "IBM Plex Serif", Georgia, serif;
   --font-mono: "IBM Plex Mono", ui-monospace, monospace;
 
-  --color-paper: #f3f6f7;
+  --color-paper: #ffffff;
   --color-card: #ffffff;
   --color-ink: #17212b;
   --color-mute: #56636f;
   --color-line: #dbe2e7;
   --color-petrol: #0d5a63;
   --color-petrol-deep: #09434a;
+  --color-desk: #0b4a51;
   --color-marker: #ffe45c;
 
   --color-chasing: #1c5a9e;      --color-chasing-soft: #e5eff9;
@@ -44,6 +45,10 @@
   .btn:disabled { opacity: .5; }
   .btn-primary { background: var(--color-petrol); border-color: var(--color-petrol); color: #fff; }
   .btn-primary:hover:not(:disabled) { background: var(--color-petrol-deep); border-color: var(--color-petrol-deep); }
+  .btn-marker { background: var(--color-marker); border-color: var(--color-marker); color: var(--color-ink); font-weight: 600; }
+  .btn-marker:hover:not(:disabled) { background: #fff0a0; border-color: #fff0a0; }
+  .btn-desk { background: transparent; border-color: rgb(255 255 255 / .45); color: #fff; }
+  .btn-desk:hover:not(:disabled) { background: rgb(255 255 255 / .12); border-color: #fff; }
   .btn-quiet { border-color: transparent; background: transparent; }
   .field { min-height: 36px; padding: 6px 10px; border: 1px solid #b9c5cd; border-radius: 6px; background: #fff; color: var(--color-ink); }
   .field:focus-visible { outline-offset: 0; }
@@ -54,10 +59,15 @@
   .marked-in { animation: mark .55s var(--ease-out) both; }
 }
 
-/* The chase track. --shift is set once on the container and every lane follows it. */
-.lane { position: relative; overflow: hidden; }
-.lane-world { position: absolute; inset: 0; transform: translateX(var(--shift, 0px)); will-change: transform; }
-.lane-days { background-image: linear-gradient(to right, #e6ecef 1px, transparent 1px); background-size: var(--day) 100%; }
+/* The desk: one letter at a time. */
+.desk { min-height: calc(100dvh - 3.5rem); margin: 0 calc(50% - 50vw) -6rem; padding: 0 max(16px, calc(50vw - 50%)) 7rem; background: var(--color-desk); }
+.desk :focus-visible { outline-color: var(--color-marker); }
+.desk .bg-white :focus-visible, .desk .choice:focus-visible { outline-color: var(--color-petrol); }
+.arrive { animation: arrive .28s var(--ease-out) both; }
+.leaving { animation: leave .3s .75s ease-in both; }
+.outcome { position: absolute; right: 20px; bottom: 20px; display: flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: 6px; background: var(--color-paid-soft); color: var(--color-paid); font-weight: 600; animation: rise .2s var(--ease-out) both; }
+@keyframes arrive { from { opacity: 0; transform: translateY(14px); } }
+@keyframes leave { to { opacity: 0; transform: translateY(-14px); } }
 
 @keyframes mark { from { background-size: 0 78%; } to { background-size: 100% 78%; } }
 @keyframes rise { from { opacity: 0; transform: translateY(6px); } }

@@ -169,6 +169,7 @@ def test_a_spent_daily_quota_is_not_retried(monkeypatch):
     from app.ai import client
     from app.config import get_settings
     monkeypatch.setattr(get_settings(), "gemini_transport", "bearer")
+    monkeypatch.setattr(get_settings(), "gemini_fallback_model", "none")
     calls = []
 
     def post(*a, **k):

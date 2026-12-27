@@ -17,4 +17,6 @@ next-env.d.ts
 
 # Results from the keyword stand-in, which is not an AI
 backend/evals/.fake/
+# Saved answers, so an interrupted evaluation can carry on
+backend/evals/.cache/
 .DS_Store

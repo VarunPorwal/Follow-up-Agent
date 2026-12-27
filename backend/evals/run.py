@@ -1,4 +1,5 @@
 """make eval: runs every data set through the real pipeline on a separate database, and writes report.md and report.json."""
+import hashlib
 import json
 import os
 import re
@@ -14,17 +15,20 @@ from datetime import datetime
 from pathlib import Path
 
 HERE = Path(__file__).parent
+CACHE = HERE / ".cache"
 MAIN_URL = os.environ.get("DATABASE_URL")
 EVAL_URL = os.environ.get("EVAL_DATABASE_URL")
 if not EVAL_URL:
     sys.exit("Set EVAL_DATABASE_URL. The evaluation wipes that database, so it must not be the real one.")
-os.environ.update(DATABASE_URL=EVAL_URL, MAIL_MODE="fake", WORKER_MODE="off", SIM_START="2026-12-22", MAX_EMAILS_PER_RUN="1000", AI_WAIT_MINUTES="0")
+os.environ.update(DATABASE_URL=EVAL_URL, MAIL_MODE="fake", WORKER_MODE="off", SIM_START="2026-12-22", MAX_EMAILS_PER_RUN="1000", AI_WAIT_MINUTES="0",
+                  GEMINI_FALLBACK_MODEL="none")  # one model only, so the report measures what it names
 
 from sqlalchemy import func, select, text  # noqa: E402
 
 from app import db, engine  # noqa: E402
-from app.ai.client import AIUnavailable, QuotaSpent, reader  # noqa: E402
+from app.ai.client import AIResult, AIUnavailable, QuotaSpent, reader  # noqa: E402
 from app.ai.prompt import PROMPT_VERSION  # noqa: E402
+from app.ai.schema import ReadingOut  # noqa: E402
 from app.clock import IST, advance, real_now  # noqa: E402
 from app.config import get_settings  # noqa: E402
 from app.mail.simulate import customer_reply  # noqa: E402
@@ -44,10 +48,28 @@ class SharedAI:
     """The production reader, shared by the eval threads. Counts the calls, and spaces them out if EVAL_RPM is set."""
 
     def __init__(self):
-        self.inner, self.lock, self.calls, self.failed, self.next = reader(), threading.Lock(), 0, None, 0.0
+        self.inner, self.lock, self.calls, self.failed, self.next, self.asked = reader(), threading.Lock(), 0, None, 0.0, Counter()
         self.gap = 60 / float(os.environ["EVAL_RPM"]) if os.environ.get("EVAL_RPM") else 0
 
     def read(self, *a, **k):
+        """Answers are saved, so a run stopped by a quota carries on where it was. Each repeat asks the model afresh."""
+        if get_settings().ai_mode != "gemini":
+            return self._ask(*a, **k)
+        key = hashlib.sha256(f"{get_settings().gemini_model}|{PROMPT_VERSION}|{a[0]}".encode()).hexdigest()[:24]
+        with self.lock:
+            self.asked[key] += 1
+            path = CACHE / f"{key}-{self.asked[key]}.json"
+        if path.exists():
+            saved = json.loads(path.read_text())
+            self.calls += 1
+            return AIResult(**{**saved, "out": ReadingOut.model_validate(saved["out"]) if saved["out"] else None})
+        r = self._ask(*a, **k)
+        assert r.model == get_settings().gemini_model, "a different model answered"
+        CACHE.mkdir(exist_ok=True)
+        path.write_text(json.dumps({**r.__dict__, "out": r.out.model_dump() if r.out else None}))
+        return r
+
+    def _ask(self, *a, **k):
         with self.lock:
             self.calls += 1
             now = time.monotonic()

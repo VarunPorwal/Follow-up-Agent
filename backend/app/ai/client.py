@@ -1,6 +1,7 @@
 """One call per reading. The model has no tools, no web access and no way to act."""
 import json
 import random
+import re
 import time
 from dataclasses import dataclass
 
@@ -35,6 +36,8 @@ class AIResult:
 def _daily_quota_spent(e: Exception) -> bool:
     """A per-minute limit clears by waiting. A per-day limit doesn't, so there is no point in retrying."""
     body = e.response.text if isinstance(e, httpx.HTTPStatusError) else str(e)
+    if wait := re.search(r"retry in (?:(\d+)h)?(?:(\d+)m)?(?:[\d.]+m?s)?", body):
+        return int(wait[1] or 0) * 60 + int(wait[2] or 0) >= 5  # Google says how long. Minutes can be waited out, hours can't
     return "per day" in body.lower() or "perday" in body.lower()
 
 
@@ -48,6 +51,8 @@ def _is_transient(e: Exception) -> bool:
 
 
 class Gemini:
+    main_rests_until = 0.0
+
     def __init__(self):
         self.cfg = get_settings()
         self.schema = ReadingOut.model_json_schema()
@@ -62,7 +67,7 @@ class Gemini:
 
     def _call_sdk(self, prompt: str) -> tuple[str, int | None, int | None]:
         r = self.sdk.interactions.create(
-            model=self.cfg.gemini_model, system_instruction=SYSTEM, input=prompt, store=False,
+            model=self.model, system_instruction=SYSTEM, input=prompt, store=False,
             generation_config={"thinking_level": "low"}, timeout=self.cfg.gemini_timeout_s,
             response_format={"type": "text", "mime_type": "application/json", "schema": self.schema})
         u = r.usage
@@ -73,7 +78,7 @@ class Gemini:
         r = httpx.post(
             "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", timeout=self.cfg.gemini_timeout_s,
             headers={"Authorization": f"Bearer {key}"} if key else {},
-            json=dict(model=self.cfg.gemini_model, reasoning_effort="low",
+            json=dict(model=self.model, reasoning_effort="low",
                       messages=[dict(role="system", content=SYSTEM), dict(role="user", content=prompt)],
                       response_format=dict(type="json_schema", json_schema=dict(name="reading", schema=self.schema))))
         r.raise_for_status()
@@ -82,6 +87,19 @@ class Gemini:
         return d["choices"][0]["message"].get("content") or "", u.get("prompt_tokens"), u.get("completion_tokens")
 
     def read(self, prompt: str, **_) -> AIResult:
+        """The main model, or the fallback for as long as the main model's daily quota is spent."""
+        spare = self.cfg.gemini_fallback_model
+        if spare in ("none", self.cfg.gemini_model):
+            return self._read(prompt, self.cfg.gemini_model)
+        if time.monotonic() >= Gemini.main_rests_until:
+            try:
+                return self._read(prompt, self.cfg.gemini_model)
+            except QuotaSpent:
+                Gemini.main_rests_until = time.monotonic() + 1800
+        return self._read(prompt, spare)
+
+    def _read(self, prompt: str, model: str) -> AIResult:
+        self.model = model
         call = self._call_sdk if self.sdk else self._call_bearer
         for attempt in range(3):
             t = time.monotonic()
@@ -90,7 +108,7 @@ class Gemini:
                 break
             except Exception as e:  # noqa: BLE001 - the SDK raises several unrelated types
                 if _daily_quota_spent(e):
-                    raise QuotaSpent(f"Today's Gemini quota for {self.cfg.gemini_model} is used up. Enable billing, or set another GEMINI_MODEL.") from e
+                    raise QuotaSpent(f"Today's Gemini quota for {model} is used up. Enable billing, or set another GEMINI_MODEL.") from e
                 if attempt == 2 or not _is_transient(e):
                     # The error text can hold request details, so only its type and code are kept.
                     code = getattr(getattr(e, "response", None), "status_code", None) or getattr(e, "status_code", None) or getattr(e, "code", "")
@@ -98,9 +116,9 @@ class Gemini:
                 time.sleep(2 ** attempt * 1.5 + random.random())
         ms = int((time.monotonic() - t) * 1000)
         try:
-            return AIResult(ReadingOut.model_validate_json(raw), raw, self.cfg.gemini_model, tin, tout, ms)
+            return AIResult(ReadingOut.model_validate_json(raw), raw, model, tin, tout, ms)
         except ValidationError:
-            return AIResult(None, raw, self.cfg.gemini_model, tin, tout, ms, "The answer didn't match the form.")
+            return AIResult(None, raw, model, tin, tout, ms, "The answer didn't match the form.")
 
 
 def reader():

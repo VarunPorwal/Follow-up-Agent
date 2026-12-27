@@ -166,3 +166,39 @@ def test_a_question_reaches_a_person_while_chasing_continues(w):
     w.worker.ai = ScriptedAI(reading("OTHER", "which bank account", sub_type="other"))
     w.reply("INV-101", "which bank account should we use?")
     assert w.codes("INV-101") == ["question"] and w.status("INV-101") == "CHASING"
+
+
+def test_resuming_a_chase_can_be_undone(w):
+    from fastapi.testclient import TestClient
+
+    from app.api import app
+    w.start("INV-101")
+    w.reply("INV-101", "Paid. UTR ICICR52026120998812.")
+    case, client = w.case("INV-101"), TestClient(app)
+    r = client.post(f"/api/cases/{case.id}/act", json=dict(action="not_received", version=case.version)).json()
+    assert w.status("INV-101") == "CHASING"
+    assert client.post(f"/api/undo/{r['undo_id']}").status_code == 200
+    assert w.status("INV-101") == "AWAITING_CONFIRMATION"
+
+
+def test_the_fallback_model_reads_when_the_daily_quota_is_spent(monkeypatch):
+    import httpx
+
+    from app.ai import client
+    cfg, asked = client.get_settings(), []
+    monkeypatch.setattr(cfg, "gemini_transport", "bearer")
+    monkeypatch.setattr(client.Gemini, "main_rests_until", 0.0)
+    answer = reading("OTHER", "ok", sub_type="acknowledgement").model_dump_json()
+
+    def post(url, json, **_):
+        asked.append(json["model"])
+        req = httpx.Request("POST", url)
+        if json["model"] == cfg.gemini_model:
+            return httpx.Response(429, text="Quota exceeded. Please retry in 13h24m41.19s.", request=req)
+        return httpx.Response(200, json=dict(choices=[dict(message=dict(content=answer))]), request=req)
+    monkeypatch.setattr(client.httpx, "post", post)
+    g = client.Gemini()
+    assert [g.read("x").model, g.read("x").model] == [cfg.gemini_fallback_model] * 2
+    assert asked == [cfg.gemini_model, cfg.gemini_fallback_model, cfg.gemini_fallback_model]
+    limit = httpx.HTTPStatusError("", request=None, response=httpx.Response(429, text="requests per day. Please retry in 41.2s."))
+    assert not client._daily_quota_spent(limit)
