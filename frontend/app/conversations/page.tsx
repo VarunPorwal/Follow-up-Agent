@@ -48,8 +48,8 @@ export default function Conversations() {
                 <Avatar name={i.customer} />
                 <span className="min-w-0">
                   <span className="flex items-baseline gap-2"><b className="truncate font-semibold">{i.customer}</b><time className="ml-auto shrink-0 text-[12px] text-mute">{latest(i) && shortDay(latest(i))}</time></span>
-                  <span className="block truncate text-[12px] text-mute">{last?.label ?? "No emails yet"}</span>
-                  <span className="mt-1.5 flex items-center gap-2.5 text-[12px] text-mute"><StatusChip status={i.status} className="px-2" /><span className="truncate">{i.invoice_no}</span><span className="ml-auto flex items-center gap-1" title="Emails sent"><Send size={12} />{sent}<span className="sr-only"> sent</span></span><span className="flex items-center gap-1" title="Replies"><MessageSquareReply size={12} />{replies}<span className="sr-only"> replies</span></span></span>
+                  <span className="block truncate text-[12px] text-mute"><span className="text-ink">{i.invoice_no}</span>&ensp;{last?.label ?? "No emails yet"}</span>
+                  <span className="mt-1.5 flex items-center gap-2.5 text-[12px] text-mute"><StatusChip status={i.status} className="px-2" /><span className="ml-auto flex items-center gap-1" title="Emails sent"><Send size={12} />{sent}<span className="sr-only"> sent</span></span><span className="flex items-center gap-1" title="Replies"><MessageSquareReply size={12} />{replies}<span className="sr-only"> replies</span></span></span>
                 </span>
               </button>
             </motion.li>); })}
