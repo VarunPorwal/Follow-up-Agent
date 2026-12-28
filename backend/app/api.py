@@ -23,6 +23,7 @@ from .mail.transport import Ambiguous, NotSent, Refused
 from .models import Case, Invoice, Lesson, Message, Reading
 from .pipeline import CHOSEN
 from .seed import seed
+from .worker import wake_worker
 
 
 @asynccontextmanager
@@ -179,7 +180,8 @@ def act(case_id: int, body: ActIn):
             return {"undo_id": None}
         u = engine.act(s, case_id, body.action, version=body.version, note=body.note, amount=body.amount, settle_rest=body.settle_rest, due=body.due,
                        email=body.email, contact_name=body.contact_name, subject=body.subject, body=body.body, send_on=body.send_on)
-        return {"undo_id": u.id if u else None, "label": u.label if u else None}
+    wake_worker()
+    return {"undo_id": u.id if u else None, "label": u.label if u else None}
 
 
 @r.post("/undo/{undo_id}")
@@ -260,7 +262,8 @@ def schedule(body: ScheduleIn):
             set_clock(s, paused=False)  # the first thing ever scheduled starts the clock, or its day would never come
         undos = [engine.with_undo(s, inv, "Follow-up scheduled", lambda i=inv: engine.schedule(s, i, body.on))
                  for inv in [_invoice(s, no) for no in sorted(set(body.invoice_nos))]]
-        return {"scheduled": len(undos), "undo_id": undos[0].id if len(undos) == 1 else None}
+    wake_worker()
+    return {"scheduled": len(undos), "undo_id": undos[0].id if len(undos) == 1 else None}
 
 
 class EmailIn(BaseModel):
@@ -323,7 +326,8 @@ def start(body: StartIn):
         system(s).emails_this_run = 0
         for inv in rows:
             engine.start_chasing(s, inv)
-        return {"started": len(rows)}
+    wake_worker()
+    return {"started": len(rows)}
 
 
 @r.post("/run/reset")

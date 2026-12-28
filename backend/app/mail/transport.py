@@ -84,6 +84,7 @@ class GmailTransport:
         self.cfg, self.email, self.password = cfg, email or cfg.agent_email, password or cfg.agent_app_password
         self._in_batch = False
         self._smtp_conn: smtplib.SMTP | None = None
+        self._imap_box: BaseMailBox | None = None
 
     def _smtp(self) -> smtplib.SMTP:
         c = self.cfg
@@ -119,6 +120,25 @@ class GmailTransport:
         c = self.cfg
         box = (MailBox if c.mail_tls else MailBoxUnencrypted)(c.imap_host, c.imap_port, timeout=20)
         return box.login(self.email, self.password, initial_folder=folder)
+
+    def _inbox(self) -> BaseMailBox:
+        """Keep one IMAP connection open so polling takes ~200ms instead of a full TLS + LOGIN every time."""
+        if self._imap_box is not None:
+            return self._imap_box
+        self._imap_box = self._imap("INBOX")
+        return self._imap_box
+
+    def _drop_inbox(self):
+        box, self._imap_box = self._imap_box, None
+        if box is not None:
+            try:
+                box.logout()
+            except Exception:  # noqa: BLE001 - best-effort cleanup of a stale socket
+                pass
+
+    def close(self):
+        self._close_smtp()
+        self._drop_inbox()
 
     def send(self, raw: str):
         msg = BytesParser(policy=policy.SMTP).parsebytes(raw.encode("latin-1"))
@@ -164,37 +184,52 @@ class GmailTransport:
 
     def cursor(self) -> str:
         """Start from now: mail already in the inbox is never read or sent to the AI."""
-        with self._imap() as box:
-            st = box.folder.status("INBOX", ["UIDVALIDITY", "UIDNEXT"])
-            return f"{st['UIDVALIDITY']}:{st['UIDNEXT'] - 1}"
+        for attempt in range(2):
+            try:
+                box = self._inbox()
+                st = box.folder.status("INBOX", ["UIDVALIDITY", "UIDNEXT"])
+                return f"{st['UIDVALIDITY']}:{st['UIDNEXT'] - 1}"
+            except Exception:
+                self._drop_inbox()
+                if attempt:
+                    raise
 
     def fetch(self, cursor: str | None) -> tuple[list[tuple[str, str]], str]:
-        with self._imap() as box:
-            st = box.folder.status("INBOX", ["UIDVALIDITY", "UIDNEXT"])
-            validity, last = str(st["UIDVALIDITY"]), 0
-            if cursor:
-                old_validity, _, uid = cursor.partition(":")
-                # If the server renumbered the mailbox, re-read recent mail. Message-ID stops duplicates.
-                last = int(uid) if old_validity == validity else max(0, st["UIDNEXT"] - 200)
-            out = []
-            # "n:*" always returns at least the newest message, so filter by hand.
-            ok, parts = box.client.uid("fetch", f"{last + 1}:*", "(UID)")
-            waiting = sorted(u for p in parts if isinstance(p, bytes) and (m := re.search(rb"UID (\d+)", p)) and (u := int(m[1])) > last)
-            if ok != "OK":
-                raise NotSent("The inbox could not be read.")
-            if not waiting:
-                return [], f"{validity}:{last}"
-            # A few at a time and without the bulk of attachments, so a backlog can't fill the memory. PEEK leaves mail unread.
-            batch = ",".join(map(str, waiting[:BATCH]))
-            ok, parts = box.client.uid("fetch", batch, f"(UID BODY.PEEK[]<0.{MAX_BYTES}>)")
-            if ok != "OK":
-                raise NotSent("The inbox could not be read.")
-            for part in parts:
-                if isinstance(part, tuple) and (uid := re.search(rb"UID (\d+)", part[0])) and int(uid[1]) > last:
-                    out.append((f"{validity}:{int(uid[1])}", part[1].decode("latin-1").replace("\x00", "")))
-            out.sort(key=lambda t: int(t[0].split(":")[1]))
-            top = waiting[:BATCH][-1]
-            return out, f"{validity}:{top}"
+        for attempt in range(2):
+            try:
+                box = self._inbox()
+                st = box.folder.status("INBOX", ["UIDVALIDITY", "UIDNEXT"])
+                validity, last = str(st["UIDVALIDITY"]), 0
+                if cursor:
+                    old_validity, _, uid = cursor.partition(":")
+                    # If the server renumbered the mailbox, re-read recent mail. Message-ID stops duplicates.
+                    last = int(uid) if old_validity == validity else max(0, st["UIDNEXT"] - 200)
+                out = []
+                # "n:*" always returns at least the newest message, so filter by hand.
+                ok, parts = box.client.uid("fetch", f"{last + 1}:*", "(UID)")
+                if ok != "OK":
+                    raise NotSent("The inbox could not be read.")
+                waiting = sorted(u for p in parts if isinstance(p, bytes) and (m := re.search(rb"UID (\d+)", p)) and (u := int(m[1])) > last)
+                if not waiting:
+                    return [], f"{validity}:{last}"
+                # A few at a time and without the bulk of attachments, so a backlog can't fill the memory. PEEK leaves mail unread.
+                batch = ",".join(map(str, waiting[:BATCH]))
+                ok, parts = box.client.uid("fetch", batch, f"(UID BODY.PEEK[]<0.{MAX_BYTES}>)")
+                if ok != "OK":
+                    raise NotSent("The inbox could not be read.")
+                for part in parts:
+                    if isinstance(part, tuple) and (uid := re.search(rb"UID (\d+)", part[0])) and int(uid[1]) > last:
+                        out.append((f"{validity}:{int(uid[1])}", part[1].decode("latin-1").replace("\x00", "")))
+                out.sort(key=lambda t: int(t[0].split(":")[1]))
+                top = waiting[:BATCH][-1]
+                return out, f"{validity}:{top}"
+            except NotSent:
+                self._drop_inbox()
+                raise
+            except Exception:
+                self._drop_inbox()
+                if attempt:
+                    raise
 
     def was_sent(self, message_id: str) -> bool:
         with self._imap(None) as box:

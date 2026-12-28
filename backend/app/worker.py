@@ -22,6 +22,12 @@ from .pipeline import AIWait, give_up, process, store, store_unreadable
 from .sender import due_invoices, recover, send_one
 
 logger = logging.getLogger("worker")
+_wake = threading.Event()
+
+
+def wake_worker():
+    """Wake the embedded worker immediately after an API call queues work."""
+    _wake.set()
 
 
 class Worker:
@@ -205,12 +211,15 @@ class Worker:
         threading.Thread(target=keep_lease, daemon=True).start()
         logger.info("Worker %s started", self.id)
         while not self.stop_event.is_set():
+            _wake.clear()
             try:
                 self.tick()
             except Exception:  # noqa: BLE001 - log it, keep every other invoice moving
                 logger.exception("Worker pass failed")
                 self.stop_event.wait(2)
-            self.stop_event.wait(0.5)
+            _wake.wait(0.5)
+        if hasattr(self.mailbox, "close"):
+            self.mailbox.close()
         self.release()
 
 

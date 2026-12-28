@@ -4,6 +4,7 @@ import string
 from datetime import timedelta
 
 from sqlalchemy import select
+from sqlalchemy.exc import NoResultFound
 
 from .clock import sim_now, system, real_now
 from .config import get_settings
@@ -35,7 +36,10 @@ def _claim_with_raw(invoice_id: int, worker: str) -> tuple[int, str] | None:
         lease = s.get(WorkerLease, 1, with_for_update={"read": True})
         if lease and lease.holder != worker:
             return None  # another worker has taken over
-        inv = lock_invoice(s, invoice_id)
+        try:
+            inv = lock_invoice(s, invoice_id)
+        except NoResultFound:
+            return None  # reset deleted the invoice mid-pass
         sys = system(s, lock=True)
         if (inv.status != CHASING or not inv.next_step or not inv.next_action_at or inv.next_action_at > sim_now(s) or sys.sending_paused
                 or inv.customer_id in customers_with_unread(s)):
