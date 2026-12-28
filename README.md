@@ -78,7 +78,7 @@ Open <http://localhost:3000>. `uv run python -m app.doctor` checks the settings,
 | Command | What it does |
 |---|---|
 | `make demo-reply N=8` | Sends sample reply 8 as the customer. That invoice must have been emailed first |
-| `make test` | 140 tests, no keys needed |
+| `make test` | 150 tests, no keys needed |
 | `make eval` | Measures the AI and writes `backend/evals/report.md`. About 170 Gemini calls |
 | `make crash` | Kills the backend without warning, then starts it again |
 | `make reset` | Deletes everything and reloads the 43 invoices |
@@ -106,13 +106,14 @@ flowchart LR
   W -->|"API key added<br/>on the server"| A["API<br/>FastAPI"]
   A --> E{{"Rules<br/>engine.py"}}
   E <--> DB[("Postgres<br/>invoices, emails, log")]
-  K["Worker<br/>one at a time"] --> E
-  K -->|send| M["Gmail"]
-  M -->|replies| K
+  S["Sender<br/>6 at once"] --> E
+  S -->|send| M["Gmail"]
+  M -->|"instant notice"| L["Listener"]
+  L --> K["Reader<br/>4 at once"]
   K --> G1["Match and clean"] --> AI["Gemini<br/>reads only"] --> G2["Check every fact"] --> E
 ```
 
-The API and the worker share one process by default, and can run apart with `WORKER_MODE`. Both change an invoice only through the rules.
+The API and the workers share one process by default, and can run apart with `WORKER_MODE`. Both change an invoice only through the rules.
 
 ```mermaid
 stateDiagram-v2
@@ -130,7 +131,11 @@ stateDiagram-v2
 
 "Needs a person" stands for four statuses: Awaiting confirmation, Disputed, On hold and No response. A person can also record a payment or close an invoice at any earlier point.
 
-**Sending.** A worker looks for due steps about once a second. It saves the email as "sending", sends it, then saves it as "sent". The database allows one email per invoice, round and step.
+**Three workers, side by side.** One listens for replies, one reads them and one sends, so none waits for another to finish its list. Two rules hold between them: nothing is sent unless the inbox has just been checked, and nothing is sent to a customer whose reply is still unread. One customer's replies are always read in order.
+
+**Speed.** Gmail tells the listener about new mail at once (IMAP IDLE), and the inbox is also checked every 3 seconds in case a notice is missed. Mail connections stay signed in between emails. Pages are answered from memory until something changes. In a test with the database 60 ms away and 0.6 seconds for each email, sending 43 emails fell from 88 to 18 seconds, and a reply that arrived meanwhile was handled in 3 seconds instead of 88. The test used the keyword reader; Gemini adds its own thinking time.
+
+**Sending.** The sender looks for due steps about twice a second. It saves the email as "sending", sends it, then saves it as "sent". The database allows one email per invoice, round and step.
 
 **Matching.** Every email has its own reply address, `agent+<token>@gmail.com`, so a reply leads straight to its invoice. If the token is missing, the agent tries the email headers, then the sender and any invoice numbers. If it still can't tell, a person chooses.
 
@@ -157,7 +162,8 @@ Built for someone with two minutes. The dashboard shows who has the next move an
 - **The agent console** plays each email and reply through the steps Send, Listen, Read, Check and Act, from the real log. Nothing moves unless the agent did something. It counts down to the next email, and follows along as a small pill when you scroll.
 - **Decisions** are grouped by kind, with tabs to see one kind at a time, so all the payments can be checked against one bank statement. Each row has the customer's own words and the two likeliest answers. Open a row for the full message, every option and why the agent asked. Messages that need care, such as a stop request, have no one-click answer. Most actions can be undone for 10 seconds.
 - **The next email can be rewritten.** Sending an invoice back to chasing, answering a request and sending a failed email again all show the exact email first. A person can change the words and the day, or send it as it is. **Edit next email** on any invoice does the same. The new words are used once, the change is logged, and the playbook carries on after it.
-- **Schedule a follow-up** takes an invoice, a day and one button. It starts a new chase or moves the next email of one already running. Later playbook emails keep their spacing from it. Invoices with an open question or a promised date can't be scheduled over.
+- **Schedule follow-ups** takes an invoice and shows every email still to go: pick a day for each, change any message, and save them together. Days you leave alone keep the playbook's spacing, and a reply still stops whatever is left. Invoices with an open question or a promised date can't be scheduled over.
+- **Latest replies and promised payments** sit on the dashboard, so nothing a customer said is out of sight, even when it needs no decision.
 - **Next two weeks** charts the emails planned and the payments promised, day by day.
 - **Coming up** lists the next emails and promised dates.
 - **Conversations** lists everyone the agent has emailed, with their status and how many emails and replies there are. Pick one to read every email sent and every reply. The next email is shown below them with its date, ready to edit. Decisions are made in the same place.
@@ -258,7 +264,7 @@ Every row is handled in code. Most are covered by `make test`; the crash and rac
 | Problem | What we did |
 |---|---|
 | Every screen waited on a distant database | All three services sit in Singapore, and an idle agent makes one database trip per check instead of 39 |
-| Many parts of a screen ask for the same data | They share one request every 3 seconds, which stops while the tab is hidden |
+| Many parts of a screen ask for the same data | They share one small request a second, and the lists are fetched again only when something was saved. It stops while the tab is hidden |
 | Two people act on the same invoice | It is locked while the first action is saved, and the rules are checked again for the second |
 | Someone clicks the wrong button | Most actions can be undone for 10 seconds |
 | Someone asks "why did it do that?" | Every change is logged with its reason and rule, in the same transaction. The database refuses edits to the log |
@@ -308,7 +314,7 @@ This runs free, with real AI and pretend email. A free Render instance sleeps af
 
 ## Limits
 
-- **Real Gmail hasn't been tested yet.** The network it was built on blocks mail ports. Sending, reading and crash recovery were tested over SMTP and IMAP against GreenMail, a local mail server.
+- **Real Gmail has only been tried by hand.** The automated tests of sending, reading and crash recovery run over SMTP and IMAP against GreenMail, a local mail server.
 - **The evaluation called Gemini through Google's OpenAI-compatible endpoint** (`GEMINI_TRANSPORT=bearer`). The default, Google's own SDK, sends the same prompt and form but hasn't been run with a real key. `make doctor` tries both and says which to use.
 - **The hosted backend runs on Render with Neon.** The hosted website hasn't been tested end to end by an automated check.
 - **The core replies were visible while the prompt was written,** so the held-out score is the better guide to new replies.

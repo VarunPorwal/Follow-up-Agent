@@ -11,7 +11,7 @@ from .ai.guard import OpenInvoice, check, injection_flags
 from .ai.prompt import PROMPT_VERSION, build_input
 from .clock import IST, real_now, sim_now, system
 from .config import get_settings
-from .db import tx
+from .db import retry_deadlock, tx
 from .engine import (FINISHED, CHASING, INTENT_LABEL, ON_HOLD, WITH_PERSON, CheckedReading, active_promises, add_case,
                      apply_reading, hold_siblings, lock_invoice, log, transition)
 from .mail.match import Match, match
@@ -79,6 +79,7 @@ def hold(s: Session, inv: Invoice, code: str, text: str, rule: str, msg: Message
         transition(s, inv, ON_HOLD, actor="agent", type="reply_acted", reason=text, rule=rule, message=msg, skip_reason=text.rstrip(".").lower())
 
 
+@retry_deadlock
 def process(message_id: int, ai=None) -> None:
     # 1. Match, and deal with everything that needs no AI.
     with tx() as s:
@@ -184,6 +185,8 @@ def process(message_id: int, ai=None) -> None:
         flags.append("the AI flagged it")
     if checked:
         checked.flags, checked.suspicious = flags, checked.suspicious or bool(flags)
+        if rows and rows[-1]["accepted"]:
+            rows[-1]["result"] = checked.to_json()  # so the log, the dashboard and later prompts know about the warning too
     if failure:
         checked = CheckedReading("UNCLEAR", invoice_nos=about, unclear_because=failure, suspicious=bool(flags), flags=flags)
     if mail.truncated and checked.intent == "UNCLEAR" and checked.unclear_because:
@@ -194,11 +197,6 @@ def process(message_id: int, ai=None) -> None:
         msg = s.execute(select(Message).where(Message.id == message_id).with_for_update()).scalar_one()
         if msg.status != "NEW":
             return
-        sys = system(s, lock=True)
-        if failure and rows and rows[-1]["model"] == "unavailable":
-            sys.ai_error = rows[-1]["error"]
-        elif rows:
-            sys.ai_error, sys.ai_last_ok = None, real_now()
         s.add_all(Reading(message_id=msg.id, **r) for r in rows)
         s.flush()
         notes = []
@@ -208,6 +206,12 @@ def process(message_id: int, ai=None) -> None:
             notes.append(f"{inv.invoice_no}: {text}")
         msg.invoice_nos = targets
         msg.status, msg.outcome = "PROCESSED", " ".join(notes)
+        if rows:
+            sys = system(s, lock=True)
+            if failure and rows[-1]["model"] == "unavailable":
+                sys.ai_error = rows[-1]["error"]
+            else:
+                sys.ai_error, sys.ai_last_ok = None, real_now()
 
 
 def hints(s: Session, inv: Invoice, reason: dict) -> list[str]:

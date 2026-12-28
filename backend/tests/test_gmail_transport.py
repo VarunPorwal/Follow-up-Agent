@@ -17,7 +17,7 @@ pytestmark = pytest.mark.skipif(not os.environ.get("GREENMAIL"), reason="needs a
 @pytest.fixture
 def live(w, monkeypatch):
     c = get_settings()
-    for k, v in dict(mail_mode="gmail", smtp_host="127.0.0.1", smtp_port=3025, imap_host="127.0.0.1", imap_port=3143, mail_tls=False, agent_app_password="pw", inbox_poll_seconds=0).items():
+    for k, v in dict(mail_mode="gmail", smtp_host="127.0.0.1", smtp_port=3025, imap_host="127.0.0.1", imap_port=3143, mail_tls=False, agent_app_password="pw", inbox_poll_seconds=0.01).items():
         monkeypatch.setattr(c, k, v)
     box = GmailTransport()
     with box._imap(None) as m:
@@ -80,3 +80,45 @@ def test_a_dead_server_is_safe_to_retry(live, monkeypatch):
     monkeypatch.setattr(get_settings(), "smtp_port", 1)
     with pytest.raises(NotSent):
         live.mail.send("From: a@b\r\nTo: demo@example.com\r\n\r\nx")
+
+
+def test_the_side_by_side_workers_on_a_real_mail_server(live, monkeypatch):
+    """The first email goes out, and its reply is noticed through IMAP IDLE well before the next regular check."""
+    import threading
+    import time
+
+    from sqlalchemy import select
+
+    from app.clock import set_clock
+    from app.models import Invoice
+    monkeypatch.setattr(get_settings(), "inbox_poll_seconds", 8)
+    live.worker.release()
+    worker = Worker(live.mail, live.worker.ai)
+    thread = threading.Thread(target=worker.run)
+    thread.start()
+
+    def until(check, seconds):
+        start = time.monotonic()
+        while not check():
+            assert time.monotonic() - start < seconds
+            time.sleep(0.05)
+        return time.monotonic() - start
+    try:
+        with db.tx() as s:
+            from app import engine
+            for i in s.scalars(select(Invoice).where(Invoice.invoice_no.in_(["INV-101", "INV-103", "INV-104"])).order_by(Invoice.id)):
+                engine.start_chasing(s, i)
+            s.flush()
+            set_clock(s, paused=False, day_seconds=86400)
+        until(lambda: all((o := live.outbox(n)) and o[0].status == "SENT" for n in ("INV-101", "INV-103", "INV-104")), 20)
+        time.sleep(1)
+        with db.tx() as s:
+            raw = customer_reply(s, ["INV-101"], "We will pay on 30th December")
+        deliver(raw)
+        took = until(lambda: live.status("INV-101") == "PROMISED", 10)
+        print(f"reply handled in {took:.1f} s")
+        assert worker.mailbox._bell is not None and took < 5
+    finally:
+        worker.stop_event.set()
+        thread.join(20)
+    assert not thread.is_alive()

@@ -1,18 +1,17 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import { CalendarClock, ChevronDown, Search, X } from "lucide-react";
-import type { AppState, InvoiceRow } from "@/lib/types";
-import { api, prefetch, useData, useSimNow } from "@/lib/data";
+import type { InvoiceRow } from "@/lib/types";
+import { prefetch } from "@/lib/data";
 import { cn } from "@/lib/cn";
 import { isoDay, plural, rs, shortDay } from "@/lib/format";
 import { Avatar } from "./avatar";
-import { useToast } from "./actions";
+import { PlanForm } from "./plan-form";
 import { usePanel } from "./shell";
 
 const DAY = 86400_000;
 const DAYS: [string, number][] = [["Now", 0], ["Tomorrow", 1], ["In 3 days", 3], ["Next week", 7]];
 export const canSchedule = (i: InvoiceRow) => i.status === "NOT_STARTED" || i.status === "CHASING";
-const step = (i: InvoiceRow) => (i.status === "NOT_STARTED" ? "Reminder" : i.next.text === "Hand to a person" ? "Final notice" : i.next.text);
 
 /** "Now", a quick day or any date in the next 60 days. An empty value means now. */
 export function DayPicker({ now, value, onChange }: { now: number; value: string; onChange: (day: string) => void }) {
@@ -38,34 +37,20 @@ export function showScheduler() {
   box?.querySelector("input")?.focus({ preventScroll: true });
 }
 
-export function Scheduler({ state, invoices }: { state: AppState; invoices: InvoiceRow[] }) {
+export function Scheduler({ invoices }: { invoices: InvoiceRow[] }) {
   // Arriving from another page, the scheduler only exists once the data is in.
   useEffect(() => { if (!wanted) return; wanted = false; const t = setTimeout(showScheduler, 120); return () => clearTimeout(t); }, []);
   const { params, go } = usePanel();
-  const now = useSimNow(1000);
-  const { done, failed } = useToast();
-  const [q, setQ] = useState(""), [looking, setLooking] = useState(false), [day, setDay] = useState<string | null>(null), [busy, setBusy] = useState(false);
+  const [q, setQ] = useState(""), [looking, setLooking] = useState(false);
   const picked = invoices.find((i) => i.invoice_no === params.get("plan") && canSchedule(i));
   const found = useMemo(() => {
     const words = q.toLowerCase().split(/\s+/).filter(Boolean);
     return invoices.filter((i) => canSchedule(i) && words.every((w) => `${i.invoice_no} ${i.customer} ${i.contact_name}`.toLowerCase().includes(w))).sort((a, b) => b.days_overdue - a.days_overdue);
   }, [invoices, q]);
-  if (!now) return null;
-  const on = day ?? isoDay(now + DAY);
-  const write = () => picked && go({ invoice: picked.invoice_no, write: "1" });
   const pick = (no: string | null) => { setLooking(false); setQ(""); go({ plan: no }, true); };
-  async function save() {
-    if (!picked) return;
-    setBusy(true);
-    try {
-      const r = await api<{ undo_id: number | null }>("schedule", { invoice_nos: [picked.invoice_no], on: on || null });
-      done(`${step(picked)} to ${picked.customer} ${on ? `goes out ${shortDay(on)}` : "is going out now"}.`, r.undo_id);
-      setDay(null); pick(null);
-    } catch (e) { failed(e); } finally { setBusy(false); }
-  }
   return (
     <section id="schedule" aria-labelledby="schedule-h" className="card scroll-mt-20">
-      <h2 id="schedule-h" className="flex items-center gap-2.5 border-b px-4 py-3 font-semibold"><CalendarClock size={17} strokeWidth={2.2} className="text-brand" />Schedule a follow-up</h2>
+      <h2 id="schedule-h" className="flex items-center gap-2.5 border-b px-4 py-3 font-semibold"><CalendarClock size={17} strokeWidth={2.2} className="text-brand" />Schedule follow-ups</h2>
       <div className="space-y-3 p-4">
         {picked ? (
           <div className="flex items-start gap-2 rounded-md bg-paper py-2 pr-1.5 pl-3">
@@ -82,10 +67,7 @@ export function Scheduler({ state, invoices }: { state: AppState; invoices: Invo
             </ul>}
           </div>
         )}
-        <DayPicker now={now} value={on} onChange={setDay} />
-        <button onClick={save} disabled={!picked || busy} className="btn btn-primary min-h-11 w-full text-[14px]">{!picked ? "Choose an invoice" : on ? `Schedule for ${shortDay(on)}` : "Send now"}</button>
-        {picked && <button type="button" onClick={write} className="link block w-full text-center">Edit the email first</button>}
-        {state.mail_mode === "gmail" && <p className="text-[12px] text-mute">Sends a real email to your test inbox.</p>}
+        {picked ? <PlanForm key={picked.invoice_no} no={picked.invoice_no} onDone={() => pick(null)} /> : <p className="text-[12px] text-mute">Choose an invoice to set the days and messages of all its follow-ups.</p>}
       </div>
       <button onClick={() => go({ start: "1" })} className="min-h-11 w-full border-t px-4 text-left font-medium text-brand hover:underline">Schedule several at once</button>
     </section>

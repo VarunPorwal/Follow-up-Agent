@@ -6,6 +6,7 @@ import re
 import threading
 import time
 from dataclasses import dataclass
+from functools import lru_cache
 
 import httpx
 from pydantic import ValidationError
@@ -80,6 +81,19 @@ def first_answer(call, prompt: str, wait: float = 3, most: int = 3):
                 raise error
 
 
+@lru_cache
+def _http() -> httpx.Client:
+    """Shared, so each reply doesn't pay for a new secure connection."""
+    return httpx.Client(limits=httpx.Limits(max_keepalive_connections=8, keepalive_expiry=120))
+
+
+@lru_cache
+def _sdk(key: str, timeout_s: float):
+    from google import genai
+    from google.genai import types
+    return genai.Client(api_key=key, http_options=types.HttpOptions(timeout=int(timeout_s * 1000), retry_options=types.HttpRetryOptions(attempts=1)))
+
+
 class Gemini:
     main_rests_until = 0.0
     sdk_failed = False  # the SDK was refused, so this process uses the plain endpoint
@@ -91,10 +105,7 @@ class Gemini:
         if self.cfg.gemini_transport == "sdk" and not Gemini.sdk_failed:
             if not self.cfg.gemini_api_key:
                 raise AIUnavailable("GEMINI_API_KEY is not set.")
-            from google import genai
-            from google.genai import types
-            self.sdk = genai.Client(api_key=self.cfg.gemini_api_key, http_options=types.HttpOptions(
-                timeout=int(self.cfg.gemini_timeout_s * 1000), retry_options=types.HttpRetryOptions(attempts=1)))
+            self.sdk = _sdk(self.cfg.gemini_api_key, self.cfg.gemini_timeout_s)
 
     def _call_sdk(self, prompt: str) -> tuple[str, int | None, int | None]:
         r = self.sdk.interactions.create(
@@ -106,7 +117,7 @@ class Gemini:
 
     def _call_bearer(self, prompt: str) -> tuple[str, int | None, int | None]:
         key = self.cfg.gemini_api_key
-        r = httpx.post(
+        r = _http().post(
             "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", timeout=self.cfg.gemini_timeout_s,
             headers={"Authorization": f"Bearer {key}"} if key else {},
             json=dict(model=self.model, reasoning_effort="low",

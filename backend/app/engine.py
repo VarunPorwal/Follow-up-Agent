@@ -87,13 +87,16 @@ def log(s: Session, type: str, reason: str, *, inv: Invoice | None = None, custo
               status_after=after, reason=reason, rule=rule, evidence=evidence, message_id=message.id if message else None,
               model=model, prompt_version=prompt_version, details=details)
     s.add(e)
-    s.flush()
     return e
 
 
 def lock_invoice(s: Session, invoice_id: int) -> Invoice:
-    return s.execute(select(Invoice).where(Invoice.id == invoice_id).with_for_update(of=Invoice)
-                     .execution_options(populate_existing=True)).scalar_one()
+    """Lock order everywhere: message, invoices, then the system row last. Asking again in the same transaction costs nothing."""
+    held = s.info.setdefault("locked", {})
+    if invoice_id not in held:
+        held[invoice_id] = s.execute(select(Invoice).where(Invoice.id == invoice_id).with_for_update(of=Invoice)
+                                     .execution_options(populate_existing=True)).scalar_one()
+    return held[invoice_id]
 
 
 def transition(s: Session, inv: Invoice, to: str, *, actor: str, reason: str, type: str = "status_changed",
@@ -112,7 +115,6 @@ def transition(s: Session, inv: Invoice, to: str, *, actor: str, reason: str, ty
             log(s, "email_skipped", f"{step['name']} due {short_date(inv.next_action_at.astimezone(IST))} skipped: "
                 f"{skip_reason or 'chasing has stopped'}.", inv=inv, actor="system", rule="Nothing is sent once chasing stops")
         inv.next_action_at = None
-    s.flush()
     return event
 
 
@@ -166,14 +168,83 @@ def send_day(s: Session, on: date | None) -> datetime:
 
 # ---------------------------------------------------------------- the words of the next email
 
+def chosen(inv: Invoice, rnd: int, step: int) -> dict:
+    """What a person chose for one step: its words, its day, both or neither."""
+    d = inv.draft
+    if not d or d["round"] != rnd:
+        return {}
+    if "steps" not in d:  # saved before several steps could be planned
+        return dict(subject=d["subject"], body=d["body"]) if d["step"] == step else {}
+    return d["steps"].get(str(step), {})
+
+
+def choose(inv: Invoice, rnd: int, step: int, **values):
+    """Save or, with None, forget. Choices for an earlier round are dropped."""
+    steps = {str(n): c for n in playbook() if (c := chosen(inv, rnd, n))}
+    steps[str(step)] = {k: v for k, v in {**steps.get(str(step), {}), **values}.items() if v is not None}
+    steps = {k: v for k, v in steps.items() if v}
+    inv.draft = dict(round=rnd, steps=steps) if steps else None
+
+
+def forget_words(inv: Invoice):
+    for step in playbook():
+        choose(inv, inv.round, step, subject=None, body=None)
+
+
+def step_time(inv: Invoice, rnd: int, step: int, before: datetime) -> datetime:
+    """The day a person picked for this step, or the playbook's gap after the step before it."""
+    at = chosen(inv, rnd, step).get("at")
+    if at and (at := datetime.fromisoformat(at)) > before:
+        return at
+    return before + timedelta(days=gap_before(step))
+
+
+def coming(s: Session, inv: Invoice) -> list[dict]:
+    """Every email still to go in this round, with its day and words."""
+    if not (inv.status == NOT_STARTED or (inv.status == CHASING and inv.next_step)):
+        return []
+    step, at = inv.next_step or 1, inv.next_action_at or sim_now(s)
+    out = [dict(number=step, **preview(inv, (inv.round, step, at)))]
+    while step < last_step():
+        step, at = step + 1, step_time(inv, inv.round, step + 1, at)
+        out.append(dict(number=step, **preview(inv, (inv.round, step, at))))
+    return out
+
+
+def plan_steps(s: Session, inv: Invoice, wanted: list[dict]):
+    """A person sets the day and the words of every email still to go, in one go."""
+    inv = lock_invoice(s, inv.id)
+    left = [p["number"] for p in coming(s, inv)]
+    if not left:
+        raise RuleError(f"{inv.invoice_no} has no follow-ups left to schedule.")
+    if [w["step"] for w in wanted] != left:
+        raise RuleError("One of these emails has gone out since. Look at the plan again.")
+    at = send_day(s, wanted[0]["on"])
+    days = [at]
+    for w in wanted[1:]:
+        if not w["on"]:
+            raise RuleError("Choose a day for every follow-up.")
+        day = send_day(s, w["on"])
+        if day.astimezone(IST).date() <= days[-1].astimezone(IST).date():
+            raise RuleError("Each follow-up needs a later day than the one before it.")
+        days.append(day)
+    schedule(s, inv, wanted[0]["on"])
+    for w, day in zip(wanted, days):
+        write_email(s, inv, inv.round, w["step"], w["subject"], w["body"])
+        choose(inv, inv.round, w["step"], at=day.isoformat() if day != at else None)
+    if len(wanted) > 1:
+        log(s, "person_action", f"{len(wanted)} follow-ups planned: {', '.join(short_date(d.astimezone(IST)) for d in days)}.", inv=inv, actor="person",
+            before=inv.status, after=inv.status, rule="Any reply still stops the ones that are left")
+
+
 def usual_email(inv: Invoice, step: int) -> tuple[str, str]:
     return render_email(step, contact_name=inv.customer.contact_name, invoice_no=inv.invoice_no, amount=inv.balance, due_date=inv.due_date, replied=inv.replied)
 
 
 def next_email(inv: Invoice, rnd: int, step: int) -> dict:
     """What will be sent for this step: a person's version if there is one, otherwise the playbook's."""
-    d = inv.draft
-    if d and (d["round"], d["step"]) == (rnd, step):
+    d = chosen(inv, rnd, step)
+    if d.get("body"):
         return dict(subject=d["subject"], body=d["body"], custom=True)
     subject, body = usual_email(inv, step)
     return dict(subject=subject, body=body, custom=False)
@@ -195,13 +266,13 @@ def write_email(s: Session, inv: Invoice, rnd: int, step: int, subject: str | No
     if len(subject) > 200 or len(body) > 5000:
         raise RuleError("Keep the subject under 200 characters and the message under 5,000.")
     had = next_email(inv, rnd, step)
-    inv.draft = None
+    choose(inv, rnd, step, subject=None, body=None)
     usual = next_email(inv, rnd, step)
     if (subject, body) != (usual["subject"], usual["body"].strip()):
-        inv.draft = dict(round=rnd, step=step, subject=subject, body=body)
+        choose(inv, rnd, step, subject=subject, body=body)
     if (subject, body) != (had["subject"], had["body"].strip()):
         name = playbook()[step]["name"]
-        log(s, "email_edited", f"{name} rewritten by a person." if inv.draft else f"{name} set back to the usual wording.", inv=inv, actor="person",
+        log(s, "email_edited", f"{name} rewritten by a person." if chosen(inv, rnd, step).get("body") else f"{name} set back to the usual wording.", inv=inv, actor="person",
             before=inv.status, after=inv.status, step=step, round=rnd, subject=subject, body=body, rule="A person can change the words of the next email")
 
 
@@ -221,7 +292,7 @@ def resume_plan(s: Session, inv: Invoice) -> tuple[int, int, datetime]:
     """Next unsent step, one interval from now. If all were sent, a new round with the final notice only."""
     now = sim_now(s)
     if inv.next_step:
-        return inv.round, inv.next_step, now + timedelta(days=gap_before(inv.next_step))
+        return inv.round, inv.next_step, step_time(inv, inv.round, inv.next_step, now)
     if inv.chase_started_at is None:
         return inv.round, 1, now
     final = last_step()
@@ -505,7 +576,7 @@ def check_promises(s: Session):
     """A promise is missed only once its day has fully passed."""
     today = sim_now(s).date()
     busy = customers_with_unread(s)
-    late = s.scalars(select(Promise).where(Promise.status == "ACTIVE", Promise.due_date < today).order_by(Promise.id)).all()
+    late = s.scalars(select(Promise).where(Promise.status == "ACTIVE", Promise.due_date < today).order_by(Promise.invoice_id, Promise.id)).all()
     for p in late:
         inv = lock_invoice(s, p.invoice_id)
         s.refresh(p)
@@ -690,7 +761,7 @@ def record_payment(s: Session, inv: Invoice, amount: int | None, settle_rest: bo
         raise RuleError(f"Enter an amount between Rs 1 and {rs(inv.balance)}.")
     was_disputed = any(r["code"] == "dispute" for c in [open_case_for(s, inv)] if c for r in c.reasons)
     inv.received += amount
-    inv.draft = None  # it may name the old balance
+    forget_words(inv)  # they may name the old balance
     rest = inv.balance
     extra = f" {note}" if note else ""
     if rest == 0 or settle_rest:

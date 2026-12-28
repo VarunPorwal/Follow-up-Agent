@@ -1,8 +1,10 @@
 """Two mailboxes with one interface: a fake one kept in Postgres, and Gmail over SMTP and IMAP."""
+import logging
 import re
 import smtplib
 import ssl
-from contextlib import contextmanager
+import threading
+import time
 from datetime import date, timedelta
 from email import policy
 from email.message import EmailMessage
@@ -16,6 +18,7 @@ from ..db import tx
 from ..models import FakeMail
 
 
+logger = logging.getLogger("mail")
 BATCH = 25
 MAX_BYTES = 2_000_000
 
@@ -82,9 +85,11 @@ class GmailTransport:
     def __init__(self, email: str | None = None, password: str | None = None):
         cfg = get_settings()
         self.cfg, self.email, self.password = cfg, email or cfg.agent_email, password or cfg.agent_app_password
-        self._in_batch = False
-        self._smtp_conn: smtplib.SMTP | None = None
+        self._smtp_idle: list[tuple[smtplib.SMTP, float]] = []  # signed in and ready, with when each was last used
+        self._smtp_guard = threading.Lock()
         self._imap_box: BaseMailBox | None = None
+        self._bell: BaseMailBox | None = None  # a second connection that only waits for the server to say "new mail"
+        self._bell_since = self._bell_rests_until = 0.0
 
     def _smtp(self) -> smtplib.SMTP:
         c = self.cfg
@@ -98,23 +103,41 @@ class GmailTransport:
         conn.login(self.email, self.password)
         return conn
 
-    def _close_smtp(self):
-        conn, self._smtp_conn = self._smtp_conn, None
-        if conn is not None:
+    def _take_smtp(self) -> smtplib.SMTP:
+        """A signed-in connection. Signing in to Gmail takes a second or two, so connections are used again."""
+        while True:
+            with self._smtp_guard:
+                if not self._smtp_idle:
+                    break
+                conn, used = self._smtp_idle.pop()
+            if time.monotonic() - used < 5:
+                return conn
+            try:
+                if conn.noop()[0] == 250:
+                    return conn
+            except (OSError, smtplib.SMTPException):
+                pass
+            conn.close()
+        try:
+            return self._smtp()
+        except (OSError, smtplib.SMTPException) as e:
+            raise NotSent(f"Can't reach the outgoing mail server ({type(e).__name__}).") from e
+
+    def _give_back(self, conn: smtplib.SMTP):
+        if conn.sock is not None:  # smtplib drops the socket when the server hung up
+            with self._smtp_guard:
+                self._smtp_idle.append((conn, time.monotonic()))
+
+    def close_idle(self, after: float = 60):
+        """Hang up on the mail server once nothing has been sent for a while."""
+        with self._smtp_guard:
+            old = [c for c, used in self._smtp_idle if time.monotonic() - used >= after]
+            self._smtp_idle = [(c, used) for c, used in self._smtp_idle if time.monotonic() - used < after]
+        for conn in old:
             try:
                 conn.quit()
             except (OSError, smtplib.SMTPException):
                 pass
-
-    @contextmanager
-    def sending(self):
-        """Reuse one authenticated SMTP connection across a batch of sends."""
-        self._in_batch = True
-        try:
-            yield
-        finally:
-            self._in_batch = False
-            self._close_smtp()
 
     def _imap(self, folder: str | None = "INBOX") -> BaseMailBox:
         c = self.cfg
@@ -137,27 +160,51 @@ class GmailTransport:
                 pass
 
     def close(self):
-        self._close_smtp()
+        self.close_idle(0)
         self._drop_inbox()
+        self._drop_bell()
+
+    # -- the bell: IMAP IDLE
+    def _drop_bell(self):
+        box, self._bell = self._bell, None
+        if box is not None:
+            try:
+                box.client.shutdown()
+            except Exception:  # noqa: BLE001 - best-effort cleanup of a stale socket
+                pass
+
+    def wait_for_mail(self, timeout: float) -> bool:
+        """Return as soon as the server says new mail is here, or after the timeout. Without the bell this is an ordinary wait."""
+        start = time.monotonic()
+        try:
+            if start < self._bell_rests_until:
+                raise NotSent("The bell is resting.")
+            if self._bell and start - self._bell_since > 240:  # servers hang up on a connection that idles for long
+                self._bell.idle.stop()
+                self._bell.idle.start()
+                self._bell_since = start
+                return True
+            if not self._bell:
+                self._bell = self._imap()
+                self._bell.idle.start()
+                self._bell_since = start
+                return True  # look once now, in case something came in before the bell was hung
+            said = self._bell.idle.poll(timeout)
+            if any(b"BYE" in line for line in said) or (not said and time.monotonic() - start < timeout / 2):
+                raise NotSent("The server hung up.")
+            return any(b"EXISTS" in line for line in said)
+        except Exception as e:  # noqa: BLE001 - the regular check still finds the mail, only a little later
+            if start >= self._bell_rests_until:
+                logger.info("Instant mail notice is off for a minute (%s). The inbox is still checked regularly.", type(e).__name__)
+                self._bell_rests_until = start + 60
+            self._drop_bell()
+            time.sleep(max(0.0, timeout - (time.monotonic() - start)))
+            return False
 
     def send(self, raw: str):
+        """Safe to call from several threads. Each call has a connection to itself."""
         msg = BytesParser(policy=policy.SMTP).parsebytes(raw.encode("latin-1"))
-        conn = self._smtp_conn if self._in_batch else None
-        if conn is not None:
-            try:
-                code, _ = conn.noop()
-                if code != 250:
-                    raise smtplib.SMTPServerDisconnected("noop rejected")
-            except (OSError, smtplib.SMTPException):
-                self._close_smtp()
-                conn = None
-        if conn is None:
-            try:
-                conn = self._smtp()
-            except (OSError, smtplib.SMTPException) as e:
-                raise NotSent(f"Can't reach the outgoing mail server ({type(e).__name__}).") from e
-            if self._in_batch:
-                self._smtp_conn = conn
+        conn, broken = self._take_smtp(), False
         try:
             conn.send_message(msg)
         except smtplib.SMTPRecipientsRefused as e:
@@ -172,15 +219,10 @@ class GmailTransport:
         except smtplib.SMTPSenderRefused as e:
             raise NotSent(f"The mail server didn't accept the email (code {e.smtp_code}).") from e
         except (OSError, smtplib.SMTPException) as e:
-            if self._in_batch:
-                self._close_smtp()
+            broken = True
             raise Ambiguous(f"The connection broke while sending ({type(e).__name__}).") from e
         finally:
-            if not self._in_batch:
-                try:
-                    conn.quit()
-                except (OSError, smtplib.SMTPException):
-                    pass
+            conn.close() if broken else self._give_back(conn)
 
     def cursor(self) -> str:
         """Start from now: mail already in the inbox is never read or sent to the AI."""

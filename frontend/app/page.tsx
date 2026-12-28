@@ -7,6 +7,7 @@ import { typing } from "@/components/actions";
 import { AgentConsole } from "@/components/agent";
 import { Ahead, Numbers, PageHead } from "@/components/overview";
 import { Reveal } from "@/components/motion";
+import { Promised, Replies } from "@/components/replies";
 import { Scheduler, Upcoming } from "@/components/scheduler";
 import { AllClear, FirstRun, grouped, Worklist } from "@/components/worklist";
 import { usePanel } from "@/components/shell";
@@ -40,9 +41,10 @@ export default function Dashboard() {
       <PageHead state={state} title={fresh ? "Start with your overdue invoices" : cases.length ? `${plural(cases.length, "invoice")} ${cases.length === 1 ? "needs" : "need"} your decision` : "You’re up to date"} />
       <AgentConsole state={state} invoices={invoices} />
       <Numbers state={state} invoices={invoices} />
+      {!fresh && <Reveal i={1} className="mt-4 grid gap-4 sm:mt-5 min-[1180px]:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]"><Replies /><Promised invoices={invoices} /></Reveal>}
       <div className="mt-4 grid items-start gap-4 sm:mt-5 sm:gap-5 xl:grid-cols-[minmax(0,1fr)_19rem] min-[1400px]:grid-cols-[minmax(0,1fr)_21rem]">
         <Reveal i={2} className="min-w-0"><div id="queue" className="scroll-mt-20">{cases.length ? <Worklist cases={cases} openId={openId} open={open} /> : fresh ? <FirstRun state={state} /> : <AllClear state={state} />}</div></Reveal>
-        <aside className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 max-xl:items-start sm:gap-5 max-xl:md:grid-cols-2"><Reveal i={3}><Scheduler state={state} invoices={invoices} /></Reveal>{!fresh && <Reveal i={4}><Ahead invoices={invoices} /></Reveal>}<Reveal i={4}><Upcoming invoices={invoices} /></Reveal></aside>
+        <aside className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 max-xl:items-start sm:gap-5 max-xl:md:grid-cols-2"><Reveal i={3}><Scheduler invoices={invoices} /></Reveal>{!fresh && <Reveal i={4}><Ahead invoices={invoices} /></Reveal>}<Reveal i={4}><Upcoming invoices={invoices} /></Reveal></aside>
       </div>
     </div>
   );

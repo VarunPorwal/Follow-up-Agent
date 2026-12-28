@@ -137,6 +137,8 @@ def test_replies_written_below_or_between_the_quotes_are_kept():
     (smtplib.SMTPRecipientsRefused({"a": (550, b"no such user")}), Refused)])
 def test_only_temporary_send_errors_are_repeated(monkeypatch, error, expected):
     class Conn:
+        sock = True
+
         def send_message(self, _):
             raise error
 
@@ -190,13 +192,13 @@ def test_the_fallback_model_reads_when_the_daily_quota_is_spent(monkeypatch):
     monkeypatch.setattr(client.Gemini, "main_rests_until", 0.0)
     answer = reading("OTHER", "ok", sub_type="acknowledgement").model_dump_json()
 
-    def post(url, json, **_):
+    def post(_self, url, json, **_):
         asked.append(json["model"])
         req = httpx.Request("POST", url)
         if json["model"] == cfg.gemini_model:
             return httpx.Response(429, text="Quota exceeded. Please retry in 13h24m41.19s.", request=req)
         return httpx.Response(200, json=dict(choices=[dict(message=dict(content=answer))]), request=req)
-    monkeypatch.setattr(client.httpx, "post", post)
+    monkeypatch.setattr(client.httpx.Client, "post", post)
     g = client.Gemini()
     assert [g.read("x").model, g.read("x").model] == [cfg.gemini_fallback_model] * 2
     assert asked == [cfg.gemini_model, cfg.gemini_fallback_model, cfg.gemini_fallback_model]

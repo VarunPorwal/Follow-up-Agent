@@ -16,7 +16,7 @@ from . import engine, views
 from .awake import stay_awake
 from .clock import set_clock, sim_now, system
 from .config import get_settings
-from .db import read, tx
+from .db import read, tx, warm
 from .engine import CheckedReading, Conflict, Instalment, RuleError, log
 from .mail.simulate import customer_reply, samples, send_as_customer
 from .mail.transport import Ambiguous, NotSent, Refused
@@ -32,6 +32,7 @@ async def lifespan(app: FastAPI):
     logging.getLogger("httpx").setLevel(logging.WARNING)
     if os.environ.get("RENDER") and not get_settings().api_key:
         raise RuntimeError("Set API_KEY before putting the backend on the internet.")
+    warm()
     seed()
     worker = thread = None
     if get_settings().worker_mode == "embedded":
@@ -89,14 +90,15 @@ def _invoice(s, no: str, lock=False) -> Invoice:
 
 @r.get("/state")
 def get_state():
-    with read() as s:
-        return views.state(s)
+    return views.state()
 
 
 @r.get("/cases")
 def get_cases():
-    with read() as s:
-        return views.cases(s)
+    def make():
+        with read() as s:
+            return views.cases(s)
+    return views.remembered("cases", make)
 
 
 @r.get("/cases/{case_id}")
@@ -110,14 +112,26 @@ def get_case(case_id: int):
 
 @r.get("/invoices")
 def get_invoices():
-    with read() as s:
-        return views.summaries(s, list(s.scalars(select(Invoice).order_by(Invoice.invoice_no))))
+    def make():
+        with read() as s:
+            return views.summaries(s, list(s.scalars(select(Invoice).order_by(Invoice.invoice_no))))
+    return views.remembered("invoices", make)
+
+
+@r.get("/replies")
+def get_replies():
+    def make():
+        with read() as s:
+            return views.replies(s)
+    return views.remembered("replies", make)
 
 
 @r.get("/invoices/{no}")
 def get_invoice(no: str):
-    with read() as s:
-        return views.invoice_detail(s, _invoice(s, no))
+    def make():
+        with read() as s:
+            return views.invoice_detail(s, _invoice(s, no))
+    return views.remembered(f"invoice {no}", make)
 
 
 @r.get("/events")
@@ -177,9 +191,10 @@ def act(case_id: int, body: ActIn):
             engine.resolve_case(s, c, "matched by a person")
             msg.invoice_nos, msg.customer_id, msg.match_method, msg.status = [inv.invoice_no], inv.customer_id, CHOSEN, "NEW"
             log(s, "person_action", f"Unmatched reply linked to {inv.invoice_no}.", inv=inv, actor="person", message=msg)
-            return {"undo_id": None}
-        u = engine.act(s, case_id, body.action, version=body.version, note=body.note, amount=body.amount, settle_rest=body.settle_rest, due=body.due,
-                       email=body.email, contact_name=body.contact_name, subject=body.subject, body=body.body, send_on=body.send_on)
+            u = None
+        else:
+            u = engine.act(s, case_id, body.action, version=body.version, note=body.note, amount=body.amount, settle_rest=body.settle_rest, due=body.due,
+                           email=body.email, contact_name=body.contact_name, subject=body.subject, body=body.body, send_on=body.send_on)
     wake_worker()
     return {"undo_id": u.id if u else None, "label": u.label if u else None}
 
@@ -258,12 +273,39 @@ class ScheduleIn(BaseModel):
 @r.post("/schedule")
 def schedule(body: ScheduleIn):
     with tx() as s:
-        if not s.scalar(select(Invoice.id).where(Invoice.status != engine.NOT_STARTED).limit(1)):
-            set_clock(s, paused=False)  # the first thing ever scheduled starts the clock, or its day would never come
+        first = not s.scalar(select(Invoice.id).where(Invoice.status != engine.NOT_STARTED).limit(1))
         undos = [engine.with_undo(s, inv, "Follow-up scheduled", lambda i=inv: engine.schedule(s, i, body.on))
                  for inv in [_invoice(s, no) for no in sorted(set(body.invoice_nos))]]
+        if first:
+            s.flush()
+            set_clock(s, paused=False)  # the first thing ever scheduled starts the clock, or its day would never come
     wake_worker()
     return {"scheduled": len(undos), "undo_id": undos[0].id if len(undos) == 1 else None}
+
+
+class StepIn(BaseModel):
+    step: int
+    on: date | None = None  # None sends it now. Only the first email can be sent now
+    subject: str = Field(max_length=400)
+    body: str = Field(max_length=10000)
+
+
+class PlanIn(BaseModel):
+    steps: list[StepIn] = Field(min_length=1, max_length=20)
+
+
+@r.post("/invoices/{no}/plan")
+def plan(no: str, body: PlanIn):
+    """The day and the words of every follow-up still to go, saved together."""
+    with tx() as s:
+        first = not s.scalar(select(Invoice.id).where(Invoice.status != engine.NOT_STARTED).limit(1))
+        inv = _invoice(s, no)
+        u = engine.with_undo(s, inv, "Follow-ups scheduled", lambda: engine.plan_steps(s, inv, [x.model_dump() for x in body.steps]))
+        if first:
+            s.flush()
+            set_clock(s, paused=False)
+    wake_worker()
+    return {"undo_id": u.id, "label": u.label}
 
 
 class EmailIn(BaseModel):
@@ -319,13 +361,13 @@ class StartIn(BaseModel):
 @r.post("/run/start")
 def start(body: StartIn):
     with tx() as s:
-        set_clock(s, paused=False, day_seconds=body.day_seconds)
         rows = s.scalars(select(Invoice).where(Invoice.invoice_no.in_(body.invoice_nos), Invoice.status == engine.NOT_STARTED).order_by(Invoice.invoice_no)).all()
         if not rows:
             raise RuleError("Those invoices have already started.")
-        system(s).emails_this_run = 0
         for inv in rows:
             engine.start_chasing(s, inv)
+        s.flush()
+        set_clock(s, paused=False, day_seconds=body.day_seconds).emails_this_run = 0
     wake_worker()
     return {"started": len(rows)}
 
@@ -383,6 +425,7 @@ def simulate(body: SimulateIn):
         send_as_customer(raw)
     except (NotSent, Refused, Ambiguous) as e:
         raise RuleError(str(e)) from e
+    wake_worker()
     return {"ok": True}
 
 

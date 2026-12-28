@@ -176,7 +176,7 @@ def test_a_spent_daily_quota_is_not_retried(monkeypatch):
         calls.append(1)
         text = "Generate content requests per day limit exceeded" if len(calls) == 1 else "slow down"
         return httpx.Response(429, text=text, request=httpx.Request("POST", "http://x"))
-    monkeypatch.setattr(client.httpx, "post", post)
+    monkeypatch.setattr(client.httpx.Client, "post", post)
     monkeypatch.setattr(client.time, "sleep", lambda s: None)
     with pytest.raises(client.QuotaSpent):
         client.Gemini().read("x")

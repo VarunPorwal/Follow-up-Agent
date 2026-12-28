@@ -25,7 +25,9 @@ export async function api<T>(path: string, body?: unknown): Promise<T> {
 /* A tiny shared cache: every component asking for the same path shares one poll. */
 type Entry = { data: unknown; error: ApiError | null; at: number; text: string; subs: Set<() => void>; timer: ReturnType<typeof setTimeout> | null; busy: boolean; again: boolean };
 const cache = new Map<string, Entry>();
-const POLL = 3000;
+/* The state is small, so it is asked for every second. It carries a version that moves when anything is saved, and only then are the lists fetched again. */
+let version: string | null = null;
+const wait = (path: string) => (version === null ? 3000 : path === "state" ? 1000 : 10_000);
 
 function entry(path: string): Entry {
   let e = cache.get(path);
@@ -46,8 +48,13 @@ async function load(path: string) {
     e.subs.forEach((f) => f());
   }
   e.busy = false;
+  if (path === "state" && !e.error) {
+    const next = (e.data as AppState).version ?? null, moved = next !== version;
+    version = next;
+    if (moved) cache.forEach((o, p) => { if (p !== "state" && o.subs.size) void load(p); });
+  }
   if (e.again) { e.again = false; void load(path); return; }
-  if (e.subs.size) e.timer = setTimeout(() => (document.hidden ? null : void load(path)), POLL);
+  if (e.subs.size) e.timer = setTimeout(() => (document.hidden ? null : void load(path)), wait(path));
 }
 /** Fetch something the person is about to open, so it is there when they do. */
 export function prefetch(path: string) {
