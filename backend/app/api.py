@@ -62,7 +62,7 @@ def value_error(_, e: ValueError):
     return JSONResponse({"detail": str(e)}, 422)
 
 
-@app.get("/health")
+@app.api_route("/health", methods=["GET", "HEAD"])  # uptime monitors often send HEAD
 def health():
     with read() as s:
         system(s)
