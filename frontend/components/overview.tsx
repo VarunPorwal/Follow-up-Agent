@@ -19,7 +19,7 @@ export function Numbers({ state, invoices }: { state: AppState; invoices: Invoic
   const yours = of(...WITH_PERSON), agents = of("CHASING", "PROMISED"), idle = of("NOT_STARTED");
   const collected = sum(invoices, (i) => i.received), paid = invoices.filter((i) => i.received > 0).length;
   const parts = [
-    { name: "Needs you", v: sum(yours), note: yours.length ? plural(yours.length, "invoice") : "Nothing waiting", c: "#e0730a" }, { name: "With the agent", v: sum(agents), note: `${state.counts.CHASING} chasing, ${state.counts.PROMISED} promised`, c: "#3a5af0" },
+    { name: "Needs you", v: sum(yours), note: yours.length ? plural(yours.length, "invoice") : "Nothing waiting", c: "#e0730a" }, { name: "With the agent", v: sum(agents), note: `${state.counts.CHASING} chasing, ${state.counts.PROMISED} promised`, c: "var(--color-agent)" },
     { name: "Collected", v: collected, note: paid ? plural(paid, "invoice") : "Nothing confirmed yet", c: "#0f9a66" }, { name: "Not started", v: sum(idle), note: plural(idle.length, "invoice"), c: "var(--color-idle)" },
   ];
   const all = parts.reduce((s, p) => s + p.v, 0) || 1;
@@ -76,7 +76,7 @@ export function PageHead({ title, state }: { title: string; state: AppState }) {
 }
 
 const DAY = 86400_000, SPAN = 14;
-const KINDS = [["emails", "Emails to send", "#3a5af0"], ["due", "Payments promised", "#0f9a66"]] as const;
+const KINDS = [["emails", "Emails to send", "var(--color-agent)"], ["due", "Payments promised", "#0f9a66"]] as const;
 
 /** What the next two weeks hold: emails the agent will send, and payments customers promised. */
 export function Ahead({ invoices }: { invoices: InvoiceRow[] }) {

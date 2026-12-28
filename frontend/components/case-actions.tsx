@@ -53,8 +53,8 @@ export function CaseActions({ c, onDone, extra, first = null }: { c: CaseDetail;
   const rest = c.actions.length > 2 || !!extra;
   const choice = (a: Action, i: number) => (
     <button key={a.id} disabled={busy} onClick={() => choose(a)} aria-expanded={a.needs ? openId === a.id : undefined}
-      className={cn("flex flex-col rounded-md border px-4 py-3 text-left transition-colors disabled:opacity-60", i === 0 ? "border-brand bg-solid text-white hover:bg-solid-deep" : "bg-card hover:bg-paper", openId === a.id && i > 0 && "border-brand")}>
-      <span className="block font-semibold">{a.label}</span><span className={cn("block text-[12px]", i === 0 ? "text-white/85" : "text-mute")}>{a.effect}</span>
+      className={cn("flex flex-col rounded-md border px-4 py-3 text-left transition-colors disabled:opacity-60", i === 0 ? "border-brand bg-solid text-on-solid hover:bg-solid-deep" : "bg-card hover:bg-paper", openId === a.id && i > 0 && "border-brand")}>
+      <span className="block font-semibold">{a.label}</span><span className={cn("block text-[12px]", i === 0 ? "text-on-solid/85" : "text-mute")}>{a.effect}</span>
     </button>
   );
   const form = (from: number, to: number) => { const a = c.actions.slice(from, to).find((x) => x.id === openId); return a && <div className="rise mt-2.5 rounded-md border bg-paper p-4"><Form a={a} c={c} busy={busy} submit={(x) => run(a, x)} /></div>; };

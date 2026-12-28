@@ -63,7 +63,7 @@ function Workspace({ children }: { children: React.ReactNode }) {
 
 const SIDE = "relative flex min-h-8.5 items-center gap-2.5 rounded-md px-2.5 font-medium text-mute transition-colors hover:bg-paper hover:text-ink";
 const PAGES = [["/", "Dashboard", "Home", LayoutDashboard], ["/conversations", "Conversations", "Chats", MessagesSquare], ["/invoices", "All invoices", "Invoices", ReceiptText], ["/activity", "Activity", "Activity", History]] as const;
-const Mark = () => <span className="balance grid size-7 shrink-0 place-items-center rounded-[7px] text-white"><MailCheck size={16} strokeWidth={2.2} /></span>;
+const Mark = () => <span className="balance grid size-7 shrink-0 place-items-center rounded-[7px] text-on-solid"><MailCheck size={16} strokeWidth={2.2} /></span>;
 const Count = ({ n, className }: { n?: number; className?: string }) => (n ? <span className={cn("min-w-5 rounded-full bg-[#b84f08] px-1.5 text-center text-xs leading-5 font-semibold text-white", className)}>{n}</span> : null);
 
 /** A sidebar on wide screens. On small ones, a bar at the top and the pages within thumb reach at the bottom. */
@@ -95,7 +95,7 @@ function Header() {
       </header>
       <nav aria-label="Pages" className="fixed inset-x-3 bottom-3 z-30 grid h-16 grid-cols-5 rounded-2xl bg-card shadow-[0_0_0_1px_rgb(30_36_72/.08),0_14px_36px_-6px_rgb(20_24_54/.4)] lg:hidden">
         {tab(PAGES[0])}{tab(PAGES[1])}
-        <Link href="/" scroll={false} aria-label="Schedule" onClick={(e) => { if (path === "/") e.preventDefault(); showScheduler(); }} className="flex flex-col items-center justify-center text-[11px] font-medium text-mute"><span className="-mt-6 mb-0.5 balance grid size-12 place-items-center rounded-full text-white transition-transform active:scale-90"><CalendarPlus size={21} /></span>Schedule</Link>
+        <Link href="/" scroll={false} aria-label="Schedule" onClick={(e) => { if (path === "/") e.preventDefault(); showScheduler(); }} className="flex flex-col items-center justify-center text-[11px] font-medium text-mute"><span className="-mt-6 mb-0.5 balance grid size-12 place-items-center rounded-full text-on-solid transition-transform active:scale-90"><CalendarPlus size={21} /></span>Schedule</Link>
         {tab(PAGES[2])}{tab(PAGES[3])}
       </nav>
     </>
