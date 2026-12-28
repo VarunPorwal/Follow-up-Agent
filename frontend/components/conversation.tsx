@@ -67,13 +67,13 @@ export function ReadingTrace({ m, open }: { m: ReplyItem; open?: boolean }) {
   );
 }
 
-function Email({ e }: { e: EmailItem }) {
+function Email({ e, chat }: { e: EmailItem; chat?: boolean }) {
   const state = { SENT: "", PENDING: "Waiting to be sent", SENDING: "Sending now", UNKNOWN: "May not have gone out", FAILED: "Not delivered" }[e.status];
   return (
-    <details className="group rounded-md border bg-card">
+    <details open={chat} className={cn("group rounded-md border", chat ? "border-[#d5dcfb] bg-[#f4f6ff] sm:ml-10" : "bg-card")}>
       <summary className="flex list-none items-center gap-2.5 px-3.5 py-2.5 [&::-webkit-details-marker]:hidden">
-        <i aria-hidden className="size-[9px] shrink-0 rounded-full bg-ink" />
-        <span className="font-medium">{e.step}{e.round > 1 && `, round ${e.round}`}</span>
+        <i aria-hidden className={cn("size-[9px] shrink-0 rounded-full", chat ? "bg-brand" : "bg-ink")} />
+        <span className="font-medium">{chat && (e.status === "SENT" ? "We sent: " : "Our email: ")}{e.step}{e.round > 1 && `, round ${e.round}`}</span>
         {state && <span className="font-medium text-hold">{state}</span>}
         <time className="ml-auto shrink-0 text-[12px] text-mute">{e.at && dayAndTime(e.at)}</time>
         <ChevronDown size={15} className="shrink-0 text-mute transition-transform group-open:rotate-180" />
@@ -83,9 +83,9 @@ function Email({ e }: { e: EmailItem }) {
   );
 }
 
-function Reply({ m, children }: { m: ReplyItem; children?: React.ReactNode }) {
+function Reply({ m, chat, children }: { m: ReplyItem; chat?: boolean; children?: React.ReactNode }) {
   return (
-    <article className="rounded-md border bg-card px-3.5 py-3">
+    <article className={cn("rounded-md border bg-card px-3.5 py-3", chat && "sm:mr-10")}>
       <header className="flex items-center gap-2.5">
         <i aria-hidden className="h-[10px] w-[13px] shrink-0 rounded-[3px] rounded-bl-none border-[1.5px] border-ink bg-marker" />
         <span className="font-medium">{m.mail_kind === "bounce" ? "Delivery failure" : m.mail_kind === "auto" ? "Automatic reply" : "Customer reply"}</span>
@@ -99,7 +99,8 @@ function Reply({ m, children }: { m: ReplyItem; children?: React.ReactNode }) {
   );
 }
 
-export function Conversation({ items, footer }: { items: Item[]; footer?: (m: ReplyItem) => React.ReactNode }) {
+/** With `chat`, our emails are open on the right and the customer's replies sit on the left. */
+export function Conversation({ items, footer, chat }: { items: Item[]; chat?: boolean; footer?: (m: ReplyItem) => React.ReactNode }) {
   if (!items.length) return <p className="text-mute">No emails yet.</p>;
-  return <div className="space-y-2">{items.map((i) => (i.kind === "email" ? <Email key={`e${i.id}`} e={i} /> : <Reply key={`r${i.id}`} m={i}>{footer?.(i)}</Reply>))}</div>;
+  return <div className="space-y-2">{items.map((i) => (i.kind === "email" ? <Email key={`e${i.id}`} e={i} chat={chat} /> : <Reply key={`r${i.id}`} m={i} chat={chat}>{footer?.(i)}</Reply>))}</div>;
 }

@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, Clock, Pencil } from "lucide-react";
 import type { CaseDetail, InvoiceDetail } from "@/lib/types";
 import { api, useData } from "@/lib/data";
 import { fullDay, plural, rs, shortDay } from "@/lib/format";
@@ -46,7 +46,7 @@ export function Story({ d, pick }: { d: InvoiceDetail; pick?: (no: string) => vo
   const { openInvoice, openReply, params } = usePanel();
   const router = useRouter();
   const { done, failed } = useToast();
-  const [form, setForm] = useState<"paid" | "call" | "email" | null>(params.get("write") && d.next_email ? "email" : null), [busy, setBusy] = useState(false), [more, setMore] = useState(false), [tab, setTab] = useState<"talk" | "log">("talk");
+  const [form, setForm] = useState<"paid" | "call" | "email" | "thread" | null>(params.get("write") && d.next_email ? "email" : null), [busy, setBusy] = useState(false), [more, setMore] = useState(false), [tab, setTab] = useState<"talk" | "log">("talk");
   const finished = i.status === "PAID" || i.status === "CLOSED";
   const send = (path: string, text: string) => async (body: object) => {
     setBusy(true);
@@ -73,7 +73,7 @@ export function Story({ d, pick }: { d: InvoiceDetail; pick?: (no: string) => vo
         {!finished && <button className="btn" aria-expanded={form === "paid"} onClick={() => setForm(form === "paid" ? null : "paid")}>Mark as paid</button>}
         <button className="btn" aria-expanded={form === "call"} onClick={() => setForm(form === "call" ? null : "call")}>Log a call</button>
       </div>}
-      {form && <div className="rise mt-3 rounded-lg border bg-[#f8f8fb] p-3.5">{form === "email" ? d.next_email && <EmailForm email={d.next_email} busy={busy} submit={send("email", "Email saved.")} /> : form === "paid" ? <AmountForm invoice={i} busy={busy} submit={send("mark-paid", `${i.invoice_no}: payment recorded.`)} /> : <NoteForm busy={busy} label="Save the call" field="What was said?" submit={send("log-call", "Call logged.")} />}</div>}
+      {form && form !== "thread" && <div className="rise mt-3 rounded-lg border bg-[#f8f8fb] p-3.5">{form === "email" ? d.next_email && <EmailForm email={d.next_email} busy={busy} submit={send("email", "Email saved.")} /> : form === "paid" ? <AmountForm invoice={i} busy={busy} submit={send("mark-paid", `${i.invoice_no}: payment recorded.`)} /> : <NoteForm busy={busy} label="Save the call" field="What was said?" submit={send("log-call", "Call logged.")} />}</div>}
       {d.siblings.length > 0 && (
         <Fold label={`${d.siblings.length} more from ${i.customer}`} className="mt-3"><div className="mt-1 flex flex-wrap items-center gap-2">{d.siblings.map((s) => <button key={s.invoice_no} onClick={() => (pick ?? openInvoice)(s.invoice_no)} className="flex items-center gap-1.5 rounded-md border bg-card py-1 pr-1 pl-2.5 hover:bg-paper"><span className="font-mono text-[12px]">{s.invoice_no}</span><StatusChip status={s.status} /></button>)}</div></Fold>
       )}
@@ -81,7 +81,14 @@ export function Story({ d, pick }: { d: InvoiceDetail; pick?: (no: string) => vo
       <div role="tablist" className="mt-6 mb-3 flex gap-5 border-b">
         {([["talk", "Conversation"], ["log", "Activity"]] as const).map(([v, l]) => <button key={v} role="tab" aria-selected={tab === v} onClick={() => setTab(v)} className={cn("-mb-px border-b-[3px] border-transparent pb-2 font-medium text-mute", tab === v && "border-brand text-ink")}>{l}</button>)}
       </div>
-      {tab === "talk" ? <Conversation items={d.conversation} footer={(m) => !finished && m.mail_kind === "reply" && m.status === "PROCESSED" && <div className="mt-2.5"><CorrectReading invoice={i} messageId={m.id} onDone={() => {}} /></div>} /> : <EventList events={d.events} />}
+      {tab === "talk" ? <><Conversation chat items={d.conversation} footer={(m) => !finished && m.mail_kind === "reply" && m.status === "PROCESSED" && <div className="mt-2.5"><CorrectReading invoice={i} messageId={m.id} onDone={() => {}} /></div>} />
+        {d.next_email && i.status === "CHASING" && (
+          <section aria-label="Next email" className="mt-2 rounded-md border border-dashed border-[#a9b7f5] px-3.5 py-3 sm:ml-10">
+            <header className="flex flex-wrap items-center gap-x-2.5 gap-y-1"><Clock size={14} className="text-brand" /><h3 className="font-medium">Goes out {shortDay(d.next_email.at)}: {d.next_email.step}</h3><button className="btn ml-auto min-h-7.5 px-2.5" aria-expanded={form === "thread"} onClick={() => setForm(form === "thread" ? null : "thread")}><Pencil size={13} />{form === "thread" ? "Cancel" : "Edit message"}</button></header>
+            {form === "thread" ? <div className="mt-3"><EmailForm email={d.next_email} busy={busy} submit={send("email", "Email saved.")} /></div> : <p className="mt-2 max-w-[62ch] whitespace-pre-wrap text-mute"><span className="mb-1 block font-medium text-ink">{d.next_email.subject}</span>{d.next_email.body}</p>}
+          </section>
+        )}
+        {i.case && <p className="mt-3 text-mute sm:ml-10">The next email waits for your decision. If you choose to continue chasing, you can edit it before it goes out.</p>}</> : <EventList events={d.events} />}
     </div>
   );
 }
