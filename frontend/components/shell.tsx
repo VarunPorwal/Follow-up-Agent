@@ -73,9 +73,9 @@ function Header() {
   const tab = ([href, label, short, Icon]: (typeof PAGES)[number]) => <Link key={href} href={href} aria-label={label} aria-current={active(href)} className="relative flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-mute aria-[current]:text-brand"><Icon size={21} />{short}{href === "/" && <Count n={state?.attention} className="absolute top-1.5 left-1/2 ml-1.5 min-w-4 px-1 text-[10px] leading-4" />}</Link>;
   return (
     <>
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-56 flex-col border-r bg-[#fbfbfd] lg:flex">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-56 flex-col side on-dark lg:flex">
         <div className="px-3.5 pt-5"><Link href="/" className="flex items-center gap-2.5 px-1.5 text-[14px] font-semibold tracking-tight"><Mark />Follow-Up Agent</Link>
-          <button onClick={() => dispatchEvent(new Event("open-palette"))} className="mt-4 flex min-h-8.5 w-full items-center gap-2.5 rounded-xl border bg-white px-3 text-mute hover:text-ink"><Search size={16} />Search<kbd className="ml-auto font-mono text-[11px]">⌘K</kbd></button></div>
+          <button onClick={() => dispatchEvent(new Event("open-palette"))} className="mt-4 flex min-h-8.5 w-full items-center gap-2.5 rounded-xl border bg-paper px-3 text-mute hover:text-ink"><Search size={16} />Search<kbd className="ml-auto font-mono text-[11px]">⌘K</kbd></button></div>
         <div className="min-h-0 flex-1 overflow-y-auto px-3.5 pb-4">
           <nav aria-label="Pages" className="mt-3 space-y-0.5">
             {[...PAGES, ...(state?.has_evals ? [["/evals", "Accuracy", "Accuracy", ChartColumn] as const] : [])].map(([href, label, , Icon]) => <Link key={href} href={href} aria-current={active(href)} className={cn(SIDE, "group/nav aria-[current]:text-brand-deep")}>{active(href) && <motion.i aria-hidden layoutId="nav" transition={{ type: "spring", stiffness: 420, damping: 34 }} className="absolute inset-0 rounded-xl bg-chasing-soft" />}<Icon size={16} className="relative" /><span className="relative mr-auto">{label}</span>{href === "/" && <Count n={state?.attention} className="relative" />}</Link>)}

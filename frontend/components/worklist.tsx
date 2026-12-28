@@ -56,7 +56,7 @@ const SHORT: Record<string, string> = { "Confirm payment": "Payments", "Resolve 
 export const caseTone = (code: string) => LOOK[GROUPS.find(([, codes]) => codes.includes(code))?.[0] ?? "Check this message"][1];
 function GroupHead({ name, n }: { name: string; n: number }) {
   const [Icon, tone] = LOOK[name];
-  return <h2 className="flex items-center gap-2 bg-paper/70 px-4 py-2 text-[12px] font-semibold min-[1400px]:px-5"><Icon size={15} strokeWidth={2.2} className={tone.split(" ")[1]} />{name}<span className="font-normal text-mute">{n}</span></h2>;
+  return <h2 className={cn("flex items-center gap-2 px-4 py-2 text-[12px] font-semibold min-[1400px]:px-5", tone)}><Icon size={15} strokeWidth={2.2} />{name}<span className="font-normal">{n}</span></h2>;
 }
 
 /** An answered invoice slides out and the rest close up behind it. */
@@ -67,7 +67,7 @@ export function Worklist({ cases, openId, open }: { cases: CaseRow[]; openId: nu
   const [only, setOnly] = useState<string | null>(null);
   const every = grouped(cases), picked = every.some((g) => g.name === only) ? only : null;  // a kind that is finished gives way to all
   const groups = picked ? every.filter((g) => g.name === picked) : every, order = groups.flatMap((g) => g.list);
-  const tab = (name: string | null, label: string, n: number) => <button key={label} aria-pressed={picked === name} onClick={() => { setOnly(name); open(null); }} className={cn("flex min-h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[12px] font-medium transition-colors", picked === name ? "bg-ink text-white" : "text-mute hover:bg-paper hover:text-ink")}>{label}<span className={picked === name ? "text-white/70" : ""}>{n}</span></button>;
+  const tab = (name: string | null, label: string, n: number) => <button key={label} aria-pressed={picked === name} onClick={() => { setOnly(name); open(null); }} className={cn("flex min-h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[12px] font-medium transition-colors", picked === name ? "bg-brand text-white" : "text-mute hover:bg-paper hover:text-ink")}>{label}<span className={picked === name ? "text-white/85" : ""}>{n}</span></button>;
   return (
     <section aria-label="Decisions" className="card overflow-hidden">
       {every.length > 1 && <div className="flex flex-wrap gap-1 border-b p-2.5 max-sm:flex-nowrap max-sm:overflow-x-auto">{tab(null, "All", cases.length)}{every.map((g) => tab(g.name, SHORT[g.name], g.list.length))}</div>}
