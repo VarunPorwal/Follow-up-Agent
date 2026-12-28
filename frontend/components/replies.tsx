@@ -57,22 +57,23 @@ export function Promised({ invoices }: { invoices: InvoiceRow[] }) {
   const now = useSimNow(1000), today = now ? isoDay(now) : "";
   // One lump sum across several invoices is one promise, shown once.
   const seen = new Set<string>();
-  const list = invoices.flatMap((i) => (i.status === "PAID" || i.status === "CLOSED" ? [] : i.promises.filter((p) => p.status === "ACTIVE" || p.status === "MISSED").map((p) => ({ i, p })))).filter(({ i, p }) => {
+  const list = invoices.flatMap((i) => (i.status === "PAID" || i.status === "CLOSED" ? [] : i.promises.filter((p) => p.status === "ACTIVE" || (p.status === "MISSED" && i.case)).map((p) => ({ i, p })))).filter(({ i, p }) => {
     if (!p.group_invoices.length) return true;
     const key = [i.customer, p.due, ...p.group_invoices].join();
     return !seen.has(key) && !!seen.add(key);
   }).sort((a, b) => a.p.due.localeCompare(b.p.due));
-  const total = list.reduce((s, { p }) => s + (p.amount ?? p.group_amount ?? 0), 0);
-  const when = (due: string) => { const n = Math.round((Date.parse(due) - Date.parse(today)) / 86400_000); return n < 0 ? "Date passed" : n === 0 ? "Due today" : n === 1 ? "Tomorrow" : `In ${plural(n, "day")}`; };
+  const missed = list.filter(({ p }) => p.status === "MISSED" || (today && p.due < today)), ahead = list.filter((x) => !missed.includes(x));
+  const total = ahead.reduce((s, { p }) => s + (p.amount ?? p.group_amount ?? 0), 0);
+  const when = (due: string) => { const n = Math.round((Date.parse(due) - Date.parse(today)) / 86400_000); return n === 0 ? "Due today" : n === 1 ? "Tomorrow" : `In ${plural(n, "day")}`; };
   return (
     <section aria-labelledby="promised-h" className="card flex h-full flex-col">
       <div className="flex min-h-12 items-center justify-between gap-3 border-b px-4 py-2.5"><h2 id="promised-h" className="font-semibold">Promised payments</h2>{total > 0 && <span className="font-medium">{rs(total)}</span>}</div>
       {!list.length ? <p className="px-4 py-5 text-mute">No payment is promised right now.</p> : (
-        <ul className="flex-1 divide-y">{(all ? list : list.slice(0, 5)).map(({ i, p }) => (
-          <li key={i.invoice_no + p.due + p.status}><button onPointerEnter={() => prefetch(`invoices/${i.invoice_no}`)} onClick={() => openInvoice(i.invoice_no)} className="grid w-full grid-cols-[minmax(0,1fr)_auto] gap-x-3 px-4 py-2 text-left transition-colors hover:bg-wash">
+        <ul className="flex-1 divide-y">{[...ahead, ...missed].slice(0, all ? undefined : 5).map(({ i, p }, k, shown) => { const late = missed.some((m) => m.p === p); return (
+          <li key={i.invoice_no + p.due + p.status}>{late && !missed.some((m) => m.p === shown[k - 1]?.p) && <h3 className="flex justify-between border-b bg-wash px-4 py-1.5 text-[12px] font-medium text-disputed"><span>Date passed, not confirmed</span><span>{rs(missed.reduce((s, m) => s + (m.p.amount ?? m.p.group_amount ?? 0), 0))}</span></h3>}<button onPointerEnter={() => prefetch(`invoices/${i.invoice_no}`)} onClick={() => openInvoice(i.invoice_no)} className="grid w-full grid-cols-[minmax(0,1fr)_auto] gap-x-3 px-4 py-2 text-left transition-colors hover:bg-wash">
             <span className="truncate font-medium">{i.customer}</span><span className="text-right font-medium">{rs(p.amount ?? p.group_amount ?? i.balance)}</span>
-            <span className="truncate text-[12px] text-mute">{p.group_invoices.length ? p.group_invoices.join(", ") : i.invoice_no}</span><span className="text-right text-[12px] text-mute">{shortDay(p.due)}<span className={cn("ml-1.5 font-medium", today && p.due < today ? "text-disputed" : "text-promised")}>{today && when(p.due)}</span></span>
-          </button></li>))}</ul>
+            <span className="truncate text-[12px] text-mute">{p.group_invoices.length ? p.group_invoices.join(", ") : i.invoice_no}</span><span className="text-right text-[12px] text-mute">{shortDay(p.due)}<span className={cn("ml-1.5 font-medium", i.case ? "text-hold" : "text-promised")}>{late || i.case ? "Needs you" : today && when(p.due)}</span></span>
+          </button></li>); })}</ul>
       )}
       {list.length > 5 && <button onClick={() => setAll(!all)} aria-expanded={all} className="min-h-10 border-t px-4 text-left font-medium text-brand hover:underline">{all ? "Show fewer" : `Show all ${list.length}`}</button>}
     </section>

@@ -57,7 +57,7 @@ function Form({ d, onDone }: { d: InvoiceDetail; onDone: () => void }) {
           toggle={() => setOpen(open === p.number ? null : p.number)} set={(e) => set(p.number, e)} />
       ))}</ol>
       {wrong > 0 && <p role="alert" className="mt-2 text-[12px] text-disputed">{plan[wrong].step} must be after {shortDay(days[wrong - 1])}.</p>}
-      <button disabled={busy || wrong > 0 || empty} className="btn btn-primary mt-3 min-h-11 w-full text-[14px]">{plan.length === 1 ? (days[0] === today ? "Send now" : `Schedule for ${shortDay(days[0])}`) : days[0] === today ? `Send the first now, schedule ${plan.length - 1}` : `Schedule ${plan.length} follow-ups`}</button>
+      <button disabled={busy || wrong > 0 || empty} className="btn btn-primary mt-4 min-h-11 w-full px-6 text-[14px] sm:w-auto">{plan.length === 1 ? (days[0] === today ? "Send now" : `Schedule for ${shortDay(days[0])}`) : days[0] === today ? `Send the first now, schedule ${plan.length - 1}` : `Schedule ${plan.length} follow-ups`}</button>
       <p className="mt-2 text-[12px] text-mute">A reply stops the ones that are left.{real && " Sends real emails to your test inbox."}</p>
     </form>
   );
@@ -67,20 +67,25 @@ function Step({ p, day, min, max, today, first, wrong, words, open, toggle, set 
   const id = useId();
   const changed = words.subject !== p.usual.subject || words.body !== p.usual.body;
   return (
-    <li className="px-3 py-2.5">
+    <li className="grid gap-x-5 gap-y-1 px-4 py-3.5 sm:grid-cols-[15rem_minmax(0,1fr)]">
+      <div>
       <div className="flex items-center gap-2"><span aria-hidden className="grid size-5 shrink-0 place-items-center rounded-full bg-solid text-[11px] font-semibold text-on-solid">{p.number}</span><b className="font-semibold">{p.step}</b>
         {changed && <span className="rounded-full bg-awaiting-soft px-2 py-0.5 text-[11px] font-medium text-awaiting">Edited</span>}
-        <button type="button" aria-expanded={open} onClick={toggle} aria-label={`${open ? "Close" : "Edit"} the ${p.step.toLowerCase()} message`} className="ml-auto flex min-h-8 items-center gap-1 rounded px-1 text-[12px] font-medium text-brand hover:underline">{open ? "Close" : "Edit message"}<ChevronDown size={14} className={cn("transition-transform", open && "rotate-180")} /></button></div>
-      <div className="mt-1 flex items-center gap-2 pl-7">
+        </div>
+      <div className="mt-2 flex items-center gap-2">
         {first && <button type="button" aria-pressed={day === today} onClick={() => set({ day: today })} className={cn("chip min-h-9 px-3", day === today && "chip-on")}>Now</button>}
         <input type="date" required aria-label={`Day for the ${p.step.toLowerCase()}`} aria-invalid={wrong || undefined} value={day} min={min} max={max} onChange={(e) => e.target.value && set({ day: e.target.value })} className={cn("field min-h-9 min-w-0 flex-1", wrong && "border-disputed")} />
       </div>
-      {!open && <p className="mt-1.5 truncate pl-7 text-[12px] text-mute">{words.subject}</p>}
-      {open && <div className="rise mt-2.5 space-y-2.5">
+      </div>
+      <div className="min-w-0">
+        <div className="flex items-start gap-2">{!open && <p className="min-w-0 flex-1 text-[12px]"><b className="block truncate font-medium">{words.subject}</b><span className="mt-0.5 line-clamp-2 text-mute">{words.body.split("\n").slice(1).join(" ").trim() || words.body}</span></p>}
+        <button type="button" aria-expanded={open} onClick={toggle} aria-label={`${open ? "Close" : "Edit"} the ${p.step.toLowerCase()} message`} className="ml-auto flex min-h-6 shrink-0 items-center gap-1 rounded px-1 text-[12px] font-medium text-brand hover:underline">{open ? "Close" : "Edit message"}<ChevronDown size={14} className={cn("transition-transform", open && "rotate-180")} /></button></div>
+      {open && <div className="rise space-y-2.5">
         <div><label htmlFor={id + "s"} className="mb-1 block text-[12px] font-medium">Subject</label><input id={id + "s"} maxLength={200} value={words.subject} onChange={(e) => set({ subject: e.target.value })} className="field w-full" /></div>
         <div><div className="mb-1 flex items-baseline justify-between gap-2"><label htmlFor={id + "b"} className="text-[12px] font-medium">Message</label>{changed && <button type="button" onClick={() => set({ ...p.usual })} className="link text-[12px]">Use the standard wording</button>}</div>
           <textarea id={id + "b"} maxLength={5000} rows={10} value={words.body} onChange={(e) => set({ body: e.target.value })} className="field block w-full leading-relaxed" /></div>
       </div>}
+      </div>
     </li>
   );
 }

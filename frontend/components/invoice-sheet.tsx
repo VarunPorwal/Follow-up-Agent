@@ -1,6 +1,5 @@
 "use client";
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
 import { ChevronDown, Clock, Pencil } from "lucide-react";
 import type { CaseDetail, InvoiceDetail } from "@/lib/types";
 import { api, useData } from "@/lib/data";
@@ -43,8 +42,7 @@ function Decide({ id }: { id: number }) {
 /** With `pick`, it is part of the Conversations page: decisions open here and other invoices replace it. */
 export function Story({ d, pick }: { d: InvoiceDetail; pick?: (no: string) => void }) {
   const i = d.invoice;
-  const { openInvoice, openReply, params } = usePanel();
-  const router = useRouter();
+  const { openInvoice, openReply, params, go } = usePanel();
   const { done, failed } = useToast();
   const [form, setForm] = useState<"paid" | "call" | "email" | "thread" | null>(params.get("write") && d.next_email ? "email" : null), [busy, setBusy] = useState(false), [more, setMore] = useState(false), [tab, setTab] = useState<"talk" | "log">("talk");
   const finished = i.status === "PAID" || i.status === "CLOSED";
@@ -64,7 +62,7 @@ export function Story({ d, pick }: { d: InvoiceDetail; pick?: (no: string) => vo
       {i.case && pick && <Decide key={i.case.id} id={i.case.id} />}
       <div className="mt-4 flex flex-wrap gap-2">
         {i.case && !pick && <button className="btn btn-primary" onClick={() => { location.assign(`/?case=${i.case!.id}`); }}>Decide: {i.case.label}</button>}
-        {canSchedule(i) && <button className="btn btn-primary" onClick={() => router.push(`/?plan=${i.invoice_no}`)}>Schedule follow-up</button>}
+        {canSchedule(i) && <button className="btn btn-primary" onClick={() => go({ invoice: null, write: null, plan: i.invoice_no })}>Schedule follow-up</button>}
         {d.next_email && <button className="btn" aria-expanded={form === "email"} onClick={() => setForm(form === "email" ? null : "email")}>Edit next email</button>}
         {d.conversation.some((c) => c.kind === "email") && <button className="btn" onClick={() => openReply(i.invoice_no)}>Reply as {i.contact_name.split(" ")[0]}</button>}
         <button className="btn" aria-expanded={more} onClick={() => { setMore(!more); setForm(null); }}>More<ChevronDown size={15} className={cn("transition-transform", more && "rotate-180")} /></button>

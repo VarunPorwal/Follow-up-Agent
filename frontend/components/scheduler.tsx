@@ -1,13 +1,14 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
-import { CalendarClock, ChevronDown, Search, X } from "lucide-react";
+import { useMemo, useState } from "react";
+import { ChevronDown, Search, X } from "lucide-react";
 import type { InvoiceRow } from "@/lib/types";
-import { prefetch } from "@/lib/data";
+import { prefetch, useData } from "@/lib/data";
 import { cn } from "@/lib/cn";
 import { isoDay, plural, rs, shortDay } from "@/lib/format";
 import { Avatar } from "./avatar";
 import { PlanForm } from "./plan-form";
 import { usePanel } from "./shell";
+import { Sheet } from "./ui/sheet";
 
 const DAY = 86400_000;
 const DAYS: [string, number][] = [["Now", 0], ["Tomorrow", 1], ["In 3 days", 3], ["Next week", 7]];
@@ -27,50 +28,45 @@ export function DayPicker({ now, value, onChange }: { now: number; value: string
   );
 }
 
-/** Pick an invoice, pick a day, press the button. */
-let wanted = false;
-/** Brings the scheduler into view, ready to type in, now or as soon as the dashboard has loaded. */
-export function showScheduler() {
-  const box = document.getElementById("schedule");
-  wanted = !box;
-  box?.scrollIntoView({ behavior: "smooth", block: "start" });
-  box?.querySelector("input")?.focus({ preventScroll: true });
+/** Opens over any page with ?plan=1, or with an invoice already chosen. */
+export function SchedulerSheet() {
+  const { params, go } = usePanel();
+  const open = !!params.get("plan");
+  const { data } = useData<InvoiceRow[]>(open ? "invoices" : null);
+  return <Sheet wide open={open} onClose={() => go({ plan: null })} title="Schedule follow-ups" description="Set the day and the message of each email, then save them together.">{data ? <Scheduler invoices={data} /> : <p className="p-5 text-mute">Loading</p>}</Sheet>;
 }
 
-export function Scheduler({ invoices }: { invoices: InvoiceRow[] }) {
-  // Arriving from another page, the scheduler only exists once the data is in.
-  useEffect(() => { if (!wanted) return; wanted = false; const t = setTimeout(showScheduler, 120); return () => clearTimeout(t); }, []);
+function Scheduler({ invoices }: { invoices: InvoiceRow[] }) {
   const { params, go } = usePanel();
-  const [q, setQ] = useState(""), [looking, setLooking] = useState(false);
+  const [q, setQ] = useState("");
   const picked = invoices.find((i) => i.invoice_no === params.get("plan") && canSchedule(i));
   const found = useMemo(() => {
     const words = q.toLowerCase().split(/\s+/).filter(Boolean);
     return invoices.filter((i) => canSchedule(i) && words.every((w) => `${i.invoice_no} ${i.customer} ${i.contact_name}`.toLowerCase().includes(w))).sort((a, b) => b.days_overdue - a.days_overdue);
   }, [invoices, q]);
-  const pick = (no: string | null) => { setLooking(false); setQ(""); go({ plan: no }, true); };
+  const pick = (no: string | null) => { setQ(""); go({ plan: no ?? "1" }, true); };
   return (
-    <section id="schedule" aria-labelledby="schedule-h" className="card scroll-mt-20">
-      <h2 id="schedule-h" className="flex items-center gap-2.5 border-b px-4 py-3 font-semibold"><CalendarClock size={17} strokeWidth={2.2} className="text-brand" />Schedule follow-ups</h2>
-      <div className="space-y-3 p-4">
+    <div>
+      <div className="space-y-4 p-5">
         {picked ? (
           <div className="flex items-start gap-2 rounded-md bg-paper py-2 pr-1.5 pl-3">
             <span className="min-w-0 flex-1"><b className="block truncate font-semibold">{picked.customer}</b><span className="text-[12px] text-mute">{picked.invoice_no}, {rs(picked.balance)}{picked.next.at && `. Now set for ${shortDay(picked.next.at)}`}</span></span>
             <button aria-label="Choose another invoice" onClick={() => pick(null)} className="grid size-8 shrink-0 place-items-center rounded-md text-mute hover:bg-card"><X size={16} /></button>
           </div>
         ) : (
-          <div onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setLooking(false); }}>
+          <div>
             <label className="relative block"><span className="sr-only">Customer or invoice</span><Search size={16} className="absolute top-3 left-3 text-mute" />
-              <input value={q} onFocus={() => setLooking(true)} onChange={(e) => { setQ(e.target.value); setLooking(true); }} onKeyDown={(e) => { if (e.key === "Enter" && found[0]) { e.preventDefault(); pick(found[0].invoice_no); } if (e.key === "Escape") setLooking(false); }} placeholder="Customer or invoice" className="field min-h-10 w-full pl-9" /></label>
-            {looking && <ul className="rise mt-1.5 max-h-60 overflow-y-auto rounded-md border bg-card p-1">
-              {found.map((i) => <li key={i.invoice_no}><button type="button" onClick={() => pick(i.invoice_no)} className="grid w-full grid-cols-[1fr_auto] gap-x-3 rounded-md px-2.5 py-1.5 text-left hover:bg-paper"><span className="truncate font-medium">{i.customer}</span><span>{rs(i.balance)}</span><span className="text-[12px] text-mute">{i.invoice_no}</span><span className="text-[12px] text-mute">{i.next.at ? `Set for ${shortDay(i.next.at)}` : `${plural(i.days_overdue, "day")} late`}</span></button></li>)}
-              {!found.length && <li className="px-2.5 py-3 text-mute">No invoice to schedule matches that.</li>}
-            </ul>}
+              <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && found[0]) { e.preventDefault(); pick(found[0].invoice_no); } }} placeholder="Customer or invoice" className="field min-h-10 w-full pl-9" /></label>
+            <ul className="mt-3 divide-y overflow-hidden rounded-lg border">
+              {found.map((i) => <li key={i.invoice_no}><button type="button" onPointerEnter={() => prefetch(`invoices/${i.invoice_no}`)} onClick={() => pick(i.invoice_no)} className="grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 px-3 py-2 text-left transition-colors hover:bg-wash"><Avatar name={i.customer} /><span className="min-w-0"><span className="block truncate font-medium">{i.customer}</span><span className="block text-[12px] text-mute">{i.invoice_no}</span></span><span className="text-right"><span className="block">{rs(i.balance)}</span><span className="block text-[12px] text-mute">{i.next.at ? `Next ${shortDay(i.next.at)}` : `${plural(i.days_overdue, "day")} late`}</span></span></button></li>)}
+              {!found.length && <li className="px-3 py-4 text-mute">No invoice to schedule matches that.</li>}
+            </ul>
           </div>
         )}
-        {picked ? <PlanForm key={picked.invoice_no} no={picked.invoice_no} onDone={() => pick(null)} /> : <p className="text-[12px] text-mute">Choose an invoice to set the days and messages of all its follow-ups.</p>}
+        {picked && <PlanForm key={picked.invoice_no} no={picked.invoice_no} onDone={() => go({ plan: null })} />}
+        {!picked && <button onClick={() => go({ plan: null, start: "1" })} className="link">Schedule several at once</button>}
       </div>
-      <button onClick={() => go({ start: "1" })} className="min-h-11 w-full border-t px-4 text-left font-medium text-brand hover:underline">Schedule several at once</button>
-    </section>
+    </div>
   );
 }
 
@@ -79,7 +75,7 @@ export function Upcoming({ invoices }: { invoices: InvoiceRow[] }) {
   const { go, openInvoice } = usePanel();
   const [all, setAll] = useState(false);
   const list = invoices.filter((i) => i.next.at).sort((a, b) => a.next.at!.localeCompare(b.next.at!));
-  const change = (no: string) => { go({ plan: no }, true); document.getElementById("schedule")?.scrollIntoView({ behavior: "smooth", block: "start" }); };
+  const change = (no: string) => go({ plan: no });
   return (
     <section aria-labelledby="next-h" className="card">
       <h2 id="next-h" className="border-b px-4 py-3 font-semibold">Coming up {list.length > 0 && <span className="font-normal text-mute">{list.length}</span>}</h2>

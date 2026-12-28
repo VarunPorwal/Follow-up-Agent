@@ -27,3 +27,11 @@ export function duration(seconds: number) {
   return h < 48 ? `${Math.round(h)} hours` : `${Math.round(h / 24)} days`;
 }
 export const plural = (n: number, one: string, many = one + "s") => `${n} ${n === 1 ? one : many}`;
+
+/** What the agent is doing, in the same words wherever it is shown. */
+export function agentStatus(s: { worker_alive: boolean; sending_paused: boolean; paused: boolean; attention: number; counts: Record<string, number> }): { text: string; on: boolean } {
+  if (!s.worker_alive) return { text: "Not running", on: false };
+  if (s.sending_paused) return { text: "Sending paused", on: false };
+  if (!s.counts.CHASING && !s.counts.PROMISED && !s.attention) return { text: "Ready to start", on: !s.paused };
+  return s.paused ? { text: "Clock paused", on: false } : { text: "Listening for replies", on: true };
+}

@@ -7,7 +7,6 @@ import { useSimNow } from "@/lib/data";
 import { cn } from "@/lib/cn";
 import { isoDay, longDay, plural, rs, shortDay } from "@/lib/format";
 import { EASE, Reveal, Rolling } from "./motion";
-import { showScheduler } from "./scheduler";
 import { usePanel } from "./shell";
 import { WITH_PERSON } from "./status";
 
@@ -19,7 +18,7 @@ export function Numbers({ state, invoices }: { state: AppState; invoices: Invoic
   const yours = of(...WITH_PERSON), agents = of("CHASING", "PROMISED"), idle = of("NOT_STARTED");
   const collected = sum(invoices, (i) => i.received), paid = invoices.filter((i) => i.received > 0).length;
   const parts = [
-    { name: "Needs you", v: sum(yours), note: yours.length ? plural(yours.length, "invoice") : "Nothing waiting", c: "#e0730a" }, { name: "With the agent", v: sum(agents), note: `${state.counts.CHASING} chasing, ${state.counts.PROMISED} promised`, c: "var(--color-agent)" },
+    { name: "Needs you", v: sum(yours), note: yours.length ? plural(yours.length, "invoice") : "Nothing waiting", c: "#e0730a" }, { name: "With the agent", v: sum(agents), note: [state.counts.CHASING && `${state.counts.CHASING} being chased`, state.counts.PROMISED && `${state.counts.PROMISED} promised`].filter(Boolean).join(", ") || "Nothing running", c: "var(--color-agent)" },
     { name: "Collected", v: collected, note: paid ? plural(paid, "invoice") : "Nothing confirmed yet", c: "#0f9a66" }, { name: "Not started", v: sum(idle), note: plural(idle.length, "invoice"), c: "var(--color-idle)" },
   ];
   const all = parts.reduce((s, p) => s + p.v, 0) || 1;
@@ -65,11 +64,11 @@ export function PageHead({ title, state }: { title: string; state: AppState }) {
   const now = useSimNow(1000);
   return (
     <div className="mb-4 flex flex-wrap items-end justify-between gap-x-6 gap-y-3 sm:mb-5">
-      <div><p className="min-h-5 text-mute">{now > 0 && longDay(now)}</p><h1 className="text-[19px] leading-tight font-semibold tracking-tight sm:text-[21px]">{title}</h1></div>
+      <div><p className="min-h-5 text-mute">{now > 0 && longDay(now)}<span className="max-sm:hidden">, {rs(state.outstanding)} outstanding</span></p><h1 className="text-[19px] leading-tight font-semibold tracking-tight sm:text-[21px]">{title}</h1></div>
       <div className="flex gap-2 max-sm:w-full max-sm:[&>*]:flex-1">
         {state.can_simulate && <button onClick={() => openReply()} className="btn"><MessageSquareReply size={16} />Test a reply</button>}
         <button onClick={() => go({ start: "1" })} className="btn xl:hidden"><Send size={16} />Bulk start</button>
-        <button onClick={showScheduler} className="btn btn-primary max-lg:hidden"><CalendarPlus size={16} />Schedule</button>
+        <button onClick={() => go({ plan: "1" })} className="btn btn-primary max-lg:hidden"><CalendarPlus size={16} />Schedule</button>
       </div>
     </div>
   );

@@ -9,9 +9,9 @@ import { CalendarPlus, ChartColumn, Check, ChevronRight, CircleAlert, Ellipsis, 
 import { api, StateContext, useData, useSimNow } from "@/lib/data";
 import type { AppState, InvoiceRow } from "@/lib/types";
 import { EASE } from "./motion";
-import { showScheduler } from "./scheduler";
+import { SchedulerSheet } from "./scheduler";
 import { cn } from "@/lib/cn";
-import { clockTime, longDay, rs, shortDay } from "@/lib/format";
+import { agentStatus, clockTime, longDay, rs, shortDay } from "@/lib/format";
 import { ToastProvider, typing, useToast } from "./actions";
 import { StatusChip } from "./status";
 import { setTheme, THEMES, ThemeSwitch, useTheme, type Theme } from "./theme";
@@ -54,6 +54,7 @@ function Workspace({ children }: { children: React.ReactNode }) {
         <InvoiceSheet />
         <ReplySheet />
         <StartSheet />
+        <SchedulerSheet />
         <ResetSheet />
         <Palette />
       </ToastProvider>
@@ -70,6 +71,7 @@ const Count = ({ n, className }: { n?: number; className?: string }) => (n ? <sp
 function Header() {
   const { data: state } = useData<AppState>("state");
   const path = usePathname();
+  const { go } = usePanel();
   const active = (href: string) => (path === href ? ("page" as const) : undefined);
   const tab = ([href, label, short, Icon]: (typeof PAGES)[number]) => <Link key={href} href={href} aria-label={label} aria-current={active(href)} className="relative flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-mute aria-[current]:text-brand"><Icon size={21} />{short}{href === "/" && <Count n={state?.attention} className="absolute top-1.5 left-1/2 ml-1.5 min-w-4 px-1 text-[10px] leading-4" />}</Link>;
   return (
@@ -85,7 +87,7 @@ function Header() {
         </div>
         <div className="border-t px-3.5 pt-3"><ThemeSwitch /></div>
         <div className="flex items-center justify-between px-3.5 py-2">
-          {state && <p className="flex items-center gap-2 px-1.5 text-[12px] text-mute"><i aria-hidden className={cn("size-2 rounded-full", state.worker_alive && !state.sending_paused ? "bg-[#12a870]" : "bg-[#f5820b]")} />{!state.worker_alive ? "Not running" : state.sending_paused ? "Sending paused" : "Running"}</p>}
+          {state && <p className="flex items-center gap-2 px-1.5 text-[12px] text-mute"><i aria-hidden className={cn("size-2 rounded-full", agentStatus(state).on ? "bg-[#12a870]" : "bg-[#f5820b]")} />{agentStatus(state).on ? "Running" : agentStatus(state).text}</p>}
           <Clock state={state} />
         </div>
       </aside>
@@ -95,7 +97,7 @@ function Header() {
       </header>
       <nav aria-label="Pages" className="fixed inset-x-3 bottom-3 z-30 grid h-16 grid-cols-5 rounded-2xl bg-card shadow-[0_0_0_1px_rgb(30_36_72/.08),0_14px_36px_-6px_rgb(20_24_54/.4)] lg:hidden">
         {tab(PAGES[0])}{tab(PAGES[1])}
-        <Link href="/" scroll={false} aria-label="Schedule" onClick={(e) => { if (path === "/") e.preventDefault(); showScheduler(); }} className="flex flex-col items-center justify-center text-[11px] font-medium text-mute"><span className="-mt-6 mb-0.5 balance grid size-12 place-items-center rounded-full text-on-solid transition-transform active:scale-90"><CalendarPlus size={21} /></span>Schedule</Link>
+        <button aria-label="Schedule" onClick={() => go({ plan: "1" })} className="flex flex-col items-center justify-center text-[11px] font-medium text-mute"><span className="-mt-6 mb-0.5 balance grid size-12 place-items-center rounded-full text-on-solid transition-transform active:scale-90"><CalendarPlus size={21} /></span>Schedule</button>
         {tab(PAGES[2])}{tab(PAGES[3])}
       </nav>
     </>
@@ -105,7 +107,6 @@ function Header() {
 /** Everything the agent can be told to do, one click away. */
 function Tools({ state }: { state?: AppState }) {
   const { go, openReply } = usePanel();
-  const path = usePathname(), router = useRouter();
   const { done, failed } = useToast();
   if (!state) return null;
   const post = (to: string, body: object, text: string) => async () => { try { await api(to, body); done(text); } catch (e) { failed(e); } };
@@ -115,7 +116,7 @@ function Tools({ state }: { state?: AppState }) {
     <>
       <h2 className={head}>Follow-ups</h2>
       <div className="space-y-0.5">
-        {tool("Schedule one", CalendarPlus, () => { showScheduler(); if (path !== "/") router.push("/", { scroll: false }); })}
+        {tool("Schedule one", CalendarPlus, () => go({ plan: "1" }))}
         {tool("Schedule several", Send, () => go({ start: "1" }))}
         {state.can_simulate && tool("Reply as a customer", MessageSquareReply, () => openReply())}
       </div>
@@ -245,6 +246,7 @@ function Palette() {
               <Command.Group heading="Commands" className={group}>
                 {state && <Command.Item className={item} onSelect={post("clock", { paused: !state.paused }, state.paused ? "Clock running." : "Clock paused.")}>{state.paused ? "Start the clock" : "Pause the clock"}</Command.Item>}
                 {state && <Command.Item className={item} onSelect={post("sending", { paused: !state.sending_paused }, state.sending_paused ? "Sending is on again." : "All sending paused.")}>{state.sending_paused ? "Turn sending on" : "Pause all sending"}</Command.Item>}
+                <Command.Item className={item} onSelect={run(() => go({ plan: "1" }))}>Schedule follow-ups for one invoice</Command.Item>
                 <Command.Item className={item} onSelect={run(() => go({ start: "1" }))}>Schedule several follow-ups</Command.Item>
                 <Command.Item className={item} onSelect={run(() => openReply())}>Reply as a customer</Command.Item>
                 {THEMES.map(([t, name]) => <Command.Item key={t} className={item} onSelect={run(() => setTheme(t))}>{name} theme</Command.Item>)}
