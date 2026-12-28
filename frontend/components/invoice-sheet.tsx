@@ -37,7 +37,7 @@ export function InvoiceSheet() {
 function Decide({ id }: { id: number }) {
   const { data: c } = useData<CaseDetail>(`cases/${id}`);
   if (!c) return <p className="mt-4 min-h-24 text-mute">Loading the choices</p>;
-  return <section aria-label="Your decision" className="mt-4 rounded-lg border border-[#f3d3ae] bg-[#fffaf4] p-4"><h3 className="font-semibold">{c.label}</h3><p className="mt-0.5 mb-3 text-mute">{c.text}</p><CaseActions c={c} onDone={() => {}} /></section>;
+  return <section aria-label="Your decision" className="mt-4 rounded-lg border border-warn-line bg-warn p-4"><h3 className="font-semibold">{c.label}</h3><p className="mt-0.5 mb-3 text-mute">{c.text}</p><CaseActions c={c} onDone={() => {}} /></section>;
 }
 
 /** With `pick`, it is part of the Conversations page: decisions open here and other invoices replace it. */
@@ -73,7 +73,7 @@ export function Story({ d, pick }: { d: InvoiceDetail; pick?: (no: string) => vo
         {!finished && <button className="btn" aria-expanded={form === "paid"} onClick={() => setForm(form === "paid" ? null : "paid")}>Mark as paid</button>}
         <button className="btn" aria-expanded={form === "call"} onClick={() => setForm(form === "call" ? null : "call")}>Log a call</button>
       </div>}
-      {form && form !== "thread" && <div className="rise mt-3 rounded-lg border bg-[#f8f8fb] p-3.5">{form === "email" ? d.next_email && <EmailForm email={d.next_email} busy={busy} submit={send("email", "Email saved.")} /> : form === "paid" ? <AmountForm invoice={i} busy={busy} submit={send("mark-paid", `${i.invoice_no}: payment recorded.`)} /> : <NoteForm busy={busy} label="Save the call" field="What was said?" submit={send("log-call", "Call logged.")} />}</div>}
+      {form && form !== "thread" && <div className="rise mt-3 rounded-lg border bg-wash p-3.5">{form === "email" ? d.next_email && <EmailForm email={d.next_email} busy={busy} submit={send("email", "Email saved.")} /> : form === "paid" ? <AmountForm invoice={i} busy={busy} submit={send("mark-paid", `${i.invoice_no}: payment recorded.`)} /> : <NoteForm busy={busy} label="Save the call" field="What was said?" submit={send("log-call", "Call logged.")} />}</div>}
       {d.siblings.length > 0 && (
         <Fold label={`${d.siblings.length} more from ${i.customer}`} className="mt-3"><div className="mt-1 flex flex-wrap items-center gap-2">{d.siblings.map((s) => <button key={s.invoice_no} onClick={() => (pick ?? openInvoice)(s.invoice_no)} className="flex items-center gap-1.5 rounded-md border bg-card py-1 pr-1 pl-2.5 hover:bg-paper"><span className="font-mono text-[12px]">{s.invoice_no}</span><StatusChip status={s.status} /></button>)}</div></Fold>
       )}

@@ -2,7 +2,7 @@ import type { Status } from "@/lib/types";
 import { cn } from "@/lib/cn";
 
 export const STATUS: Record<Status, { label: string; cls: string; dot: string }> = {
-  NOT_STARTED: { label: "Not started", cls: "bg-transparent text-mute ring-1 ring-inset ring-line", dot: "bg-[#cdd1de]" },
+  NOT_STARTED: { label: "Not started", cls: "bg-transparent text-mute ring-1 ring-inset ring-line", dot: "bg-idle" },
   CHASING: { label: "Chasing", cls: "bg-chasing-soft text-chasing", dot: "bg-chasing" },
   PROMISED: { label: "Promised", cls: "bg-promised-soft text-promised", dot: "bg-promised" },
   DISPUTED: { label: "Disputed", cls: "bg-disputed-soft text-disputed", dot: "bg-disputed" },

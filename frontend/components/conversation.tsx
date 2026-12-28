@@ -27,7 +27,7 @@ export function readingSummary(r: Reading): string {
 const Row = ({ name, children, last }: { name: string; children: React.ReactNode; last?: boolean }) => (
   <li className="relative grid grid-cols-[6.5rem_1fr] gap-3 pb-3 pl-5">
     {!last && <i aria-hidden className="absolute top-3 bottom-[-4px] left-[4px] w-px bg-line" />}
-    <i aria-hidden className="absolute top-[7px] left-0 size-[9px] rounded-full bg-brand" />
+    <i aria-hidden className="absolute top-[7px] left-0 size-[9px] rounded-full bg-solid" />
     <span className="font-medium">{name}</span><div className="min-w-0">{children}</div>
   </li>
 );
@@ -70,9 +70,9 @@ export function ReadingTrace({ m, open }: { m: ReplyItem; open?: boolean }) {
 function Email({ e, chat }: { e: EmailItem; chat?: boolean }) {
   const state = { SENT: "", PENDING: "Waiting to be sent", SENDING: "Sending now", UNKNOWN: "May not have gone out", FAILED: "Not delivered" }[e.status];
   return (
-    <details open={chat} className={cn("group rounded-md border", chat ? "border-[#d5dcfb] bg-[#f4f6ff] sm:ml-10" : "bg-card")}>
+    <details open={chat} className={cn("group rounded-md border", chat ? "border-tint-line bg-tint sm:ml-10" : "bg-card")}>
       <summary className="flex list-none items-center gap-2.5 px-3.5 py-2.5 [&::-webkit-details-marker]:hidden">
-        <i aria-hidden className={cn("size-[9px] shrink-0 rounded-full", chat ? "bg-brand" : "bg-ink")} />
+        <i aria-hidden className={cn("size-[9px] shrink-0 rounded-full", chat ? "bg-solid" : "bg-ink")} />
         <span className="font-medium">{chat && (e.status === "SENT" ? "We sent: " : "Our email: ")}{e.step}{e.round > 1 && `, round ${e.round}`}</span>
         {state && <span className="font-medium text-hold">{state}</span>}
         <time className="ml-auto shrink-0 text-[12px] text-mute">{e.at && dayAndTime(e.at)}</time>

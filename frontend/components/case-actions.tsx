@@ -53,7 +53,7 @@ export function CaseActions({ c, onDone, extra, first = null }: { c: CaseDetail;
   const rest = c.actions.length > 2 || !!extra;
   const choice = (a: Action, i: number) => (
     <button key={a.id} disabled={busy} onClick={() => choose(a)} aria-expanded={a.needs ? openId === a.id : undefined}
-      className={cn("flex flex-col rounded-md border px-4 py-3 text-left transition-colors disabled:opacity-60", i === 0 ? "border-brand bg-brand text-white hover:bg-brand-deep" : "bg-white hover:bg-paper", openId === a.id && i > 0 && "border-brand")}>
+      className={cn("flex flex-col rounded-md border px-4 py-3 text-left transition-colors disabled:opacity-60", i === 0 ? "border-brand bg-solid text-white hover:bg-solid-deep" : "bg-card hover:bg-paper", openId === a.id && i > 0 && "border-brand")}>
       <span className="block font-semibold">{a.label}</span><span className={cn("block text-[12px]", i === 0 ? "text-white/85" : "text-mute")}>{a.effect}</span>
     </button>
   );
@@ -165,7 +165,7 @@ export function CorrectReading({ invoice, messageId, onDone }: { invoice: Invoic
     <div className="rise rounded-lg border bg-card p-3.5">
       <fieldset><legend className="mb-2 font-semibold">What does the reply mean?</legend>
         <div className="grid gap-2 sm:grid-cols-2">{CHOICES.map(([v, label, effect]) => (
-          <label key={v} className={cn("cursor-pointer rounded-md border px-3 py-2 has-focus-visible:outline-2 has-focus-visible:outline-brand", intent === v ? "border-brand bg-[#f3f4f9]" : "hover:bg-paper")}>
+          <label key={v} className={cn("cursor-pointer rounded-md border px-3 py-2 has-focus-visible:outline-2 has-focus-visible:outline-brand", intent === v ? "border-brand bg-wash" : "hover:bg-paper")}>
             <input type="radio" name={name} value={v} checked={intent === v} onChange={() => setIntent(v)} className="sr-only" /><span className="block font-medium">{label}</span><span className="text-[12px] text-mute">{effect}</span>
           </label>))}</div>
       </fieldset>

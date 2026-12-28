@@ -20,7 +20,7 @@ export function Numbers({ state, invoices }: { state: AppState; invoices: Invoic
   const collected = sum(invoices, (i) => i.received), paid = invoices.filter((i) => i.received > 0).length;
   const parts = [
     { name: "Needs you", v: sum(yours), note: yours.length ? plural(yours.length, "invoice") : "Nothing waiting", c: "#e0730a" }, { name: "With the agent", v: sum(agents), note: `${state.counts.CHASING} chasing, ${state.counts.PROMISED} promised`, c: "#3a5af0" },
-    { name: "Collected", v: collected, note: paid ? plural(paid, "invoice") : "Nothing confirmed yet", c: "#0f9a66" }, { name: "Not started", v: sum(idle), note: plural(idle.length, "invoice"), c: "#cdd1de" },
+    { name: "Collected", v: collected, note: paid ? plural(paid, "invoice") : "Nothing confirmed yet", c: "#0f9a66" }, { name: "Not started", v: sum(idle), note: plural(idle.length, "invoice"), c: "var(--color-idle)" },
   ];
   const all = parts.reduce((s, p) => s + p.v, 0) || 1;
   return (
@@ -53,7 +53,7 @@ function Ageing({ invoices }: { invoices: InvoiceRow[] }) {
       <div className="flex items-baseline justify-between gap-3"><h2 id="age-h" className="text-mute">Days overdue</h2><p aria-live="polite" className="text-[12px] text-mute">{seen ? `${plural(seen.n, "invoice")}, ${rs(seen.v)}` : `${late} on average`}</p></div>
       <ul className="mt-2 grid min-h-28 flex-1 grid-cols-5 gap-2.5" onPointerLeave={() => setAt(null)}>{bars.map((b, k) => (
         <li key={b.name} className="grid"><button type="button" aria-label={`${b.name} days overdue: ${plural(b.n, "invoice")}, ${rs(b.v)}`} onPointerEnter={() => setAt(k)} onFocus={() => setAt(k)} onBlur={() => setAt(null)} onClick={() => setAt(k)} className="flex h-full flex-col text-[12px]">
-          <span className="flex w-full flex-1 flex-col items-center justify-end border-b"><span className={cn("mb-1 whitespace-nowrap", b.v ? "text-ink" : "text-mute")}>{b.v ? short(b.v) : "0"}</span>{b.v > 0 && <motion.i aria-hidden initial={{ height: 0 }} animate={{ height: Math.max(3, (b.v / top) * 62) }} transition={{ duration: 0.6, delay: k * 0.04, ease: EASE }} className="block w-full max-w-10 rounded-t-[4px] transition-opacity" style={{ background: ["#ffc46b", "#f79a3c", "#ea6c2d", "#d0402f", "#9c2130"][k], opacity: at === null || at === k ? 1 : 0.45 }} />}</span>
+          <span className="flex w-full flex-1 flex-col items-center justify-end border-b"><span className={cn("mb-1 whitespace-nowrap", b.v ? "text-ink" : "text-mute")}>{b.v ? short(b.v) : "0"}</span>{b.v > 0 && <motion.i aria-hidden initial={{ height: 0 }} animate={{ height: Math.max(3, (b.v / top) * 62) }} transition={{ duration: 0.6, delay: k * 0.04, ease: EASE }} className="block w-full max-w-10 rounded-t-[4px] transition-opacity" style={{ background: ["#ffc46b", "#f79a3c", "#ea6c2d", "var(--color-late-4)", "var(--color-late-5)"][k], opacity: at === null || at === k ? 1 : 0.45 }} />}</span>
           <span className="mt-1 w-full text-center whitespace-nowrap text-mute">{b.name}</span></button></li>
       ))}</ul>
     </section>

@@ -70,13 +70,13 @@ export function Scheduler({ state, invoices }: { state: AppState; invoices: Invo
         {picked ? (
           <div className="flex items-start gap-2 rounded-md bg-paper py-2 pr-1.5 pl-3">
             <span className="min-w-0 flex-1"><b className="block truncate font-semibold">{picked.customer}</b><span className="text-[12px] text-mute">{picked.invoice_no}, {rs(picked.balance)}{picked.next.at && `. Now set for ${shortDay(picked.next.at)}`}</span></span>
-            <button aria-label="Choose another invoice" onClick={() => pick(null)} className="grid size-8 shrink-0 place-items-center rounded-md text-mute hover:bg-white"><X size={16} /></button>
+            <button aria-label="Choose another invoice" onClick={() => pick(null)} className="grid size-8 shrink-0 place-items-center rounded-md text-mute hover:bg-card"><X size={16} /></button>
           </div>
         ) : (
           <div onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setLooking(false); }}>
             <label className="relative block"><span className="sr-only">Customer or invoice</span><Search size={16} className="absolute top-3 left-3 text-mute" />
               <input value={q} onFocus={() => setLooking(true)} onChange={(e) => { setQ(e.target.value); setLooking(true); }} onKeyDown={(e) => { if (e.key === "Enter" && found[0]) { e.preventDefault(); pick(found[0].invoice_no); } if (e.key === "Escape") setLooking(false); }} placeholder="Customer or invoice" className="field min-h-10 w-full pl-9" /></label>
-            {looking && <ul className="rise mt-1.5 max-h-60 overflow-y-auto rounded-md border bg-white p-1">
+            {looking && <ul className="rise mt-1.5 max-h-60 overflow-y-auto rounded-md border bg-card p-1">
               {found.map((i) => <li key={i.invoice_no}><button type="button" onClick={() => pick(i.invoice_no)} className="grid w-full grid-cols-[1fr_auto] gap-x-3 rounded-md px-2.5 py-1.5 text-left hover:bg-paper"><span className="truncate font-medium">{i.customer}</span><span>{rs(i.balance)}</span><span className="text-[12px] text-mute">{i.invoice_no}</span><span className="text-[12px] text-mute">{i.next.at ? `Set for ${shortDay(i.next.at)}` : `${plural(i.days_overdue, "day")} late`}</span></button></li>)}
               {!found.length && <li className="px-2.5 py-3 text-mute">No invoice to schedule matches that.</li>}
             </ul>}
@@ -104,7 +104,7 @@ export function Upcoming({ invoices }: { invoices: InvoiceRow[] }) {
       {!list.length ? <p className="px-4 py-3 text-mute">Nothing is scheduled yet.</p> : (
         <ul className="divide-y">
           {(all ? list : list.slice(0, 4)).map((i) => (
-            <li key={i.invoice_no} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2.5 py-2.5 pr-2 pl-4 transition-colors last:rounded-b-[18px] hover:bg-[#f8f8fb]">
+            <li key={i.invoice_no} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2.5 py-2.5 pr-2 pl-4 transition-colors last:rounded-b-[18px] hover:bg-wash">
               <Avatar name={i.customer} />
               <button onPointerEnter={() => prefetch(`invoices/${i.invoice_no}`)} onClick={() => openInvoice(i.invoice_no)} className="min-w-0 text-left"><span className="block truncate font-medium">{i.customer}</span><span className="block truncate text-[12px] text-mute">{shortDay(i.next.at!)}, {i.status === "PROMISED" ? "promised to pay" : i.next.text === "Hand to a person" ? "comes to you if unanswered" : i.next.text.toLowerCase()}</span></button>
               {canSchedule(i) && <button onClick={() => change(i.invoice_no)} aria-label={`Change the day for ${i.customer}, ${i.invoice_no}`} className="min-h-9 rounded-md px-2.5 text-[12px] font-medium text-brand hover:bg-paper">Change</button>}

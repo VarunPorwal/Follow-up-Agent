@@ -165,7 +165,7 @@ Built for someone with two minutes. The dashboard shows who has the next move an
 - **Conversations** lists everyone the agent has emailed, with their status and how many emails and replies there are. Pick one to read every email sent and every reply. The next email is shown below them with its date, ready to edit. Decisions are made in the same place.
 - **All invoices** groups them by who acts next: needs a decision, in progress, not started, finished.
 - **Activity** has one line for everything sent, skipped, read or changed. Open a line for the evidence and the rule.
-- **The sidebar** has every page and control: scheduling, replying as a customer, the clock and its speed, pausing all email and resetting the demo. On a phone these are in the ⋯ menu.
+- **The sidebar** has every page and control: scheduling, replying as a customer, the clock and its speed, pausing all email and resetting the demo. A light, dark or system theme can be chosen there too. On a phone these are in the ⋯ menu.
 - Keys: `J` and `K` open the next and previous row, `1` to `4` answer it, `Z` undoes, `R` replies as a customer, `Ctrl K` or `⌘K` searches.
 
 ## How well it reads

@@ -14,6 +14,7 @@ import { cn } from "@/lib/cn";
 import { clockTime, longDay, rs, shortDay } from "@/lib/format";
 import { ToastProvider, typing, useToast } from "./actions";
 import { StatusChip } from "./status";
+import { setTheme, THEMES, ThemeSwitch, useTheme, type Theme } from "./theme";
 import { InvoiceSheet } from "./invoice-sheet";
 import { ReplySheet } from "./reply-sheet";
 import { ResetSheet, StartSheet } from "./start-panel";
@@ -63,7 +64,7 @@ function Workspace({ children }: { children: React.ReactNode }) {
 const SIDE = "relative flex min-h-8.5 items-center gap-2.5 rounded-md px-2.5 font-medium text-mute transition-colors hover:bg-paper hover:text-ink";
 const PAGES = [["/", "Dashboard", "Home", LayoutDashboard], ["/conversations", "Conversations", "Chats", MessagesSquare], ["/invoices", "All invoices", "Invoices", ReceiptText], ["/activity", "Activity", "Activity", History]] as const;
 const Mark = () => <span className="balance grid size-7 shrink-0 place-items-center rounded-[7px] text-white"><MailCheck size={16} strokeWidth={2.2} /></span>;
-const Count = ({ n, className }: { n?: number; className?: string }) => (n ? <span className={cn("min-w-5 rounded-full bg-[#c4560a] px-1.5 text-center text-xs leading-5 font-semibold text-white", className)}>{n}</span> : null);
+const Count = ({ n, className }: { n?: number; className?: string }) => (n ? <span className={cn("min-w-5 rounded-full bg-[#b84f08] px-1.5 text-center text-xs leading-5 font-semibold text-white", className)}>{n}</span> : null);
 
 /** A sidebar on wide screens. On small ones, a bar at the top and the pages within thumb reach at the bottom. */
 function Header() {
@@ -82,7 +83,8 @@ function Header() {
           </nav>
           <Tools state={state} />
         </div>
-        <div className="flex items-center justify-between border-t px-3.5 py-3">
+        <div className="border-t px-3.5 pt-3"><ThemeSwitch /></div>
+        <div className="flex items-center justify-between px-3.5 py-2">
           {state && <p className="flex items-center gap-2 px-1.5 text-[12px] text-mute"><i aria-hidden className={cn("size-2 rounded-full", state.worker_alive && !state.sending_paused ? "bg-[#12a870]" : "bg-[#f5820b]")} />{!state.worker_alive ? "Not running" : state.sending_paused ? "Sending paused" : "Running"}</p>}
           <Clock state={state} />
         </div>
@@ -91,7 +93,7 @@ function Header() {
         <Link href="/" aria-label="Follow-Up, home" className="flex items-center gap-2.5 font-semibold tracking-tight"><Mark />Follow-Up Agent</Link>
         <div className="ml-auto flex items-center"><Clock state={state} /><Menu state={state} /></div>
       </header>
-      <nav aria-label="Pages" className="fixed inset-x-3 bottom-3 z-30 grid h-16 grid-cols-5 rounded-2xl bg-[#ffffff] shadow-[0_0_0_1px_rgb(30_36_72/.08),0_14px_36px_-6px_rgb(20_24_54/.4)] lg:hidden">
+      <nav aria-label="Pages" className="fixed inset-x-3 bottom-3 z-30 grid h-16 grid-cols-5 rounded-2xl bg-card shadow-[0_0_0_1px_rgb(30_36_72/.08),0_14px_36px_-6px_rgb(20_24_54/.4)] lg:hidden">
         {tab(PAGES[0])}{tab(PAGES[1])}
         <Link href="/" scroll={false} aria-label="Schedule" onClick={(e) => { if (path === "/") e.preventDefault(); showScheduler(); }} className="flex flex-col items-center justify-center text-[11px] font-medium text-mute"><span className="-mt-6 mb-0.5 balance grid size-12 place-items-center rounded-full text-white transition-transform active:scale-90"><CalendarPlus size={21} /></span>Schedule</Link>
         {tab(PAGES[2])}{tab(PAGES[3])}
@@ -144,10 +146,10 @@ function Clock({ state }: { state?: AppState }) {
 /** Controls that most visits never need. */
 function Menu({ state, side = "bottom" }: { state?: AppState; side?: "top" | "bottom" }) {
   const { go, openReply } = usePanel();
-  const router = useRouter();
+  const router = useRouter(), theme = useTheme();
   const { failed, done } = useToast();
   const post = (path: string, body: object, text: string) => async () => { try { await api(path, body); done(text); } catch (e) { failed(e); } };
-  const item = "flex min-h-10 cursor-pointer items-center gap-3 rounded-md px-3 outline-none data-[highlighted]:bg-[#f3f4f9]";
+  const item = "flex min-h-10 cursor-pointer items-center gap-3 rounded-md px-3 outline-none data-[highlighted]:bg-wash";
   const M = DropdownMenu;
   return (
     <M.Root>
@@ -162,6 +164,14 @@ function Menu({ state, side = "bottom" }: { state?: AppState; side?: "top" | "bo
             <M.Portal><M.SubContent sideOffset={4} collisionPadding={12} className="z-50 w-48 overlay rounded-lg p-1.5">
               <M.RadioGroup value={String(state?.day_seconds)} onValueChange={(v) => void post("clock", { day_seconds: +v }, "Speed changed.")()}>
                 {SPEEDS.map(([s, l]) => <M.RadioItem key={s} value={String(s)} className={cn(item, "justify-between data-[state=checked]:font-semibold")}>{l}<M.ItemIndicator><Check size={15} /></M.ItemIndicator></M.RadioItem>)}
+              </M.RadioGroup>
+            </M.SubContent></M.Portal>
+          </M.Sub>
+          <M.Sub>
+            <M.SubTrigger className={item}>Theme<ChevronRight size={15} className="ml-auto text-mute" /></M.SubTrigger>
+            <M.Portal><M.SubContent sideOffset={4} collisionPadding={12} className="z-50 w-40 overlay rounded-lg p-1.5 text-ink">
+              <M.RadioGroup value={theme} onValueChange={(v) => setTheme(v as Theme)}>
+                {THEMES.map(([t, name]) => <M.RadioItem key={t} value={t} className={cn(item, "justify-between")}>{name}<M.ItemIndicator><Check size={15} /></M.ItemIndicator></M.RadioItem>)}
               </M.RadioGroup>
             </M.SubContent></M.Portal>
           </M.Sub>
@@ -225,7 +235,7 @@ function Palette() {
   return (
     <Dialog.Root open={open} onOpenChange={setOpen}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-[60] bg-ink/25 animate-[fade_.15s_both]" />
+        <Dialog.Overlay className="fixed inset-0 z-[60] bg-[#0a0d1c]/40 animate-[fade_.15s_both]" />
         <Dialog.Content aria-describedby={undefined} className="rise fixed inset-x-4 top-[12vh] z-[61] mx-auto max-w-xl overflow-hidden overlay rounded-lg outline-none">
           <Dialog.Title className="sr-only">Search and commands</Dialog.Title>
           <Command loop>
@@ -237,6 +247,7 @@ function Palette() {
                 {state && <Command.Item className={item} onSelect={post("sending", { paused: !state.sending_paused }, state.sending_paused ? "Sending is on again." : "All sending paused.")}>{state.sending_paused ? "Turn sending on" : "Pause all sending"}</Command.Item>}
                 <Command.Item className={item} onSelect={run(() => go({ start: "1" }))}>Schedule several follow-ups</Command.Item>
                 <Command.Item className={item} onSelect={run(() => openReply())}>Reply as a customer</Command.Item>
+                {THEMES.map(([t, name]) => <Command.Item key={t} className={item} onSelect={run(() => setTheme(t))}>{name} theme</Command.Item>)}
                 <Command.Item className={item} onSelect={run(() => router.push("/"))}>Go to the dashboard</Command.Item>
                 <Command.Item className={item} onSelect={run(() => router.push("/conversations"))}>Go to Conversations</Command.Item>
                 <Command.Item className={item} onSelect={run(() => router.push("/invoices"))}>Go to All invoices</Command.Item>

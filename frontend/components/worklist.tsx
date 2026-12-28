@@ -67,7 +67,7 @@ export function Worklist({ cases, openId, open }: { cases: CaseRow[]; openId: nu
   const [only, setOnly] = useState<string | null>(null);
   const every = grouped(cases), picked = every.some((g) => g.name === only) ? only : null;  // a kind that is finished gives way to all
   const groups = picked ? every.filter((g) => g.name === picked) : every, order = groups.flatMap((g) => g.list);
-  const tab = (name: string | null, label: string, n: number) => <button key={label} aria-pressed={picked === name} onClick={() => { setOnly(name); open(null); }} className={cn("flex min-h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[12px] font-medium transition-colors", picked === name ? "bg-brand text-white" : "text-mute hover:bg-paper hover:text-ink")}>{label}<span className={picked === name ? "text-white/85" : ""}>{n}</span></button>;
+  const tab = (name: string | null, label: string, n: number) => <button key={label} aria-pressed={picked === name} onClick={() => { setOnly(name); open(null); }} className={cn("flex min-h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[12px] font-medium transition-colors", picked === name ? "bg-solid text-white" : "text-mute hover:bg-paper hover:text-ink")}>{label}<span className={picked === name ? "text-white/85" : ""}>{n}</span></button>;
   return (
     <section aria-label="Decisions" className="card overflow-hidden">
       {every.length > 1 && <div className="flex flex-wrap gap-1 border-b p-2.5 max-sm:flex-nowrap max-sm:overflow-x-auto">{tab(null, "All", cases.length)}{every.map((g) => tab(g.name, SHORT[g.name], g.list.length))}</div>}
@@ -95,7 +95,7 @@ function Row({ c, open, first, toggle, onDone }: { c: CaseRow; open: boolean; fi
   const { run, busy } = useAct(c, onDone);
   const choose = (a: Action) => (a.needs ? toggle(a.id) : void run(a));
   return (
-    <motion.li onPointerEnter={() => prefetch(`cases/${c.id}`)} exit={LEAVE} transition={{ duration: 0.3, ease: EASE }} className={cn("group/row transition-colors", open ? "bg-[#ffffff]" : "hover:bg-[#f8f8fb]")}>
+    <motion.li onPointerEnter={() => prefetch(`cases/${c.id}`)} exit={LEAVE} transition={{ duration: 0.3, ease: EASE }} className={cn("group/row transition-colors", open ? "bg-card" : "hover:bg-wash")}>
       <div className="grid items-center gap-x-3 gap-y-3 px-4 py-2.5 max-md:grid-cols-[minmax(0,1fr)] min-[1400px]:gap-x-4 min-[1400px]:px-5 md:grid-cols-[minmax(0,1fr)_17.25rem]">
         <button onClick={() => toggle()} aria-expanded={open} className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 text-left">
           <Avatar name={c.invoice?.customer ?? c.sender ?? "?"} />
@@ -105,7 +105,7 @@ function Row({ c, open, first, toggle, onDone }: { c: CaseRow; open: boolean; fi
           </span>
           <span className="flex items-center gap-1.5 font-semibold">{c.invoice && rs(c.invoice.balance)}<ChevronDown size={16} className={cn("text-mute transition-transform", !open && "-rotate-90")} /></span>
         </button>
-        {!open && <div className="flex gap-1 max-md:gap-2 max-md:[&>*]:flex-1 md:justify-end">{READ_FIRST.includes(c.code) ? <button onClick={() => toggle()} className="btn min-h-7.5 max-md:min-h-10">Review</button> : c.actions.slice(0, 2).map((a, i) => <button key={a.id} title={a.effect} disabled={busy} onClick={() => choose(a)} className={cn("btn min-h-7.5 px-2.5 max-md:min-h-10", i === 0 ? "group-hover/row:border-brand group-hover/row:bg-brand group-hover/row:text-white hover:!bg-brand-deep" : "md:order-first md:border-transparent md:bg-transparent md:text-mute md:shadow-none md:hover:text-ink")}>{a.label.split(",")[0]}</button>)}</div>}
+        {!open && <div className="flex gap-1 max-md:gap-2 max-md:[&>*]:flex-1 md:justify-end">{READ_FIRST.includes(c.code) ? <button onClick={() => toggle()} className="btn min-h-7.5 max-md:min-h-10">Review</button> : c.actions.slice(0, 2).map((a, i) => <button key={a.id} title={a.effect} disabled={busy} onClick={() => choose(a)} className={cn("btn min-h-7.5 px-2.5 max-md:min-h-10", i === 0 ? "group-hover/row:border-brand group-hover/row:bg-solid group-hover/row:text-white hover:!bg-solid-deep" : "md:order-first md:border-transparent md:bg-transparent md:text-mute md:shadow-none md:hover:text-ink")}>{a.label.split(",")[0]}</button>)}</div>}
       </div>
       <AnimatePresence initial={false}>{open && <motion.div key="detail" initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.28, ease: EASE }} className="overflow-hidden"><Detail key={first ?? ""} id={c.id} first={first} onDone={onDone} /></motion.div>}</AnimatePresence>
     </motion.li>

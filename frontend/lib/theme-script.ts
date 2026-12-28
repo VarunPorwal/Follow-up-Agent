@@ -1,0 +1,2 @@
+/** Runs before the first paint, so a dark screen never flashes white. */
+export const THEME_SCRIPT = `(function(){var m=matchMedia("(prefers-color-scheme: dark)");function set(){var t="light";try{t=localStorage.getItem("theme")||"light"}catch(e){}document.documentElement.dataset.theme=t==="system"?(m.matches?"dark":"light"):t}set();m.addEventListener("change",set);addEventListener("storage",set);addEventListener("theme",set)})()`;
