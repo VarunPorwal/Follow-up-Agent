@@ -1,10 +1,9 @@
 "use client";
-import Link from "next/link";
 import { useState } from "react";
-import { Banknote, CalendarPlus, CircleHelp, Mails, MessageSquareReply, Send } from "lucide-react";
-import { motion } from "motion/react";
-import type { AppState, InvoiceRow } from "@/lib/types";
-import { useSimNow } from "@/lib/data";
+import { CalendarClock, CalendarPlus, CircleSlash, MessageSquareReply, Send, Sparkles } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
+import type { AppState, InvoiceRow, LogEvent } from "@/lib/types";
+import { useData, useSimNow } from "@/lib/data";
 import { cn } from "@/lib/cn";
 import { isoDay, longDay, plural, rs, shortDay } from "@/lib/format";
 import { EASE, Reveal, Rolling } from "./motion";
@@ -15,41 +14,48 @@ import { WITH_PERSON } from "./status";
 const sum = (list: InvoiceRow[], f: (i: InvoiceRow) => number = (i) => i.balance) => list.reduce((s, i) => s + f(i), 0);
 const pct = (v: number, of: number) => (v > 0 && v / of < 0.01 ? "<1" : Math.round((v / of) * 100)) + "%";
 
-/** What is owed, and who has the next move. */
+/** What is owed and who has the next move. The bar and the figures under it are one chart. */
 export function Numbers({ state, invoices }: { state: AppState; invoices: InvoiceRow[] }) {
-  const yours = invoices.filter((i) => WITH_PERSON.includes(i.status)), agents = invoices.filter((i) => i.status === "CHASING" || i.status === "PROMISED"), idle = invoices.filter((i) => i.status === "NOT_STARTED");
-  const collected = sum(invoices, (i) => i.received), billed = sum(invoices, (i) => i.amount) || 1, paid = invoices.filter((i) => i.received > 0).length;
-  const parts = [["Needs you", sum(yours), "#ffb35c"], ["With the agent", sum(agents), "#8fa8ff"], ["Not started", sum(idle), "rgb(255 255 255 / .26)"]] as const, open = parts.reduce((s, p) => s + p[1], 0) || 1;
-  const cards = [
-    { name: "Needs you", value: sum(yours), note: yours.length ? plural(yours.length, "invoice") : "Nothing waiting", Icon: CircleHelp, tone: "bg-[#ffeedd] text-[#c4560a]", href: "#queue" },
-    { name: "With the agent", value: sum(agents), note: `${state.counts.CHASING} chasing, ${state.counts.PROMISED} promised`, Icon: Mails, tone: "bg-chasing-soft text-brand", href: "/invoices" },
-    { name: "Collected", value: collected, note: paid ? `${pct(collected, billed)} of all billed` : "Nothing confirmed yet", Icon: Banknote, tone: "bg-[#def5ea] text-[#0a7d56]", href: "/invoices" },
+  const of = (...s: InvoiceRow["status"][]) => invoices.filter((i) => s.includes(i.status));
+  const yours = of(...WITH_PERSON), agents = of("CHASING", "PROMISED"), idle = of("NOT_STARTED");
+  const collected = sum(invoices, (i) => i.received), paid = invoices.filter((i) => i.received > 0).length;
+  const parts = [
+    { name: "Needs you", v: sum(yours), note: yours.length ? plural(yours.length, "invoice") : "Nothing waiting", c: "#ffb14a" }, { name: "With the agent", v: sum(agents), note: `${state.counts.CHASING} chasing, ${state.counts.PROMISED} promised`, c: "#7f97ff" },
+    { name: "Collected", v: collected, note: paid ? plural(paid, "invoice") : "Nothing confirmed yet", c: "#3fd39a" }, { name: "Not started", v: sum(idle), note: plural(idle.length, "invoice"), c: "#4a5178" },
   ];
+  const all = parts.reduce((s, p) => s + p.v, 0) || 1;
   return (
-    <div className="grid gap-3 sm:gap-4 min-[1180px]:grid-cols-[1.35fr_2fr]">
-      <Reveal className="grid">
-        <section aria-label="Outstanding" className="on-dark balance flex flex-col rounded-[22px] px-5 py-4.5 text-white sm:px-6">
-          <p className="font-medium text-white/80">Outstanding</p>
-          <p className="text-[30px] leading-tight font-semibold tracking-tight sm:text-[34px]"><Rolling value={state.outstanding} format={rs} /></p>
-          <div className="mt-auto pt-4">
-            <div aria-hidden className="flex h-2 gap-0.5 overflow-hidden rounded-full">{parts.filter((p) => p[1] > 0).map(([n, v, c]) => <motion.i key={n} initial={{ flexGrow: 0 }} animate={{ flexGrow: v / open }} transition={{ duration: 0.8, ease: EASE }} className="min-w-1 basis-0" style={{ background: c }} />)}</div>
-            <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-0.5 text-[13px] text-white/85">{parts.map(([n, v, c]) => <li key={n} className="flex items-center gap-1.5"><i aria-hidden className="size-2 rounded-full" style={{ background: c }} />{n} <b className="font-semibold text-white">{pct(v, open)}</b></li>)}</ul>
-          </div>
-        </section>
-      </Reveal>
-      <div className="grid grid-cols-3 gap-2 sm:gap-4">
-        {cards.map(({ name, value, note, Icon, tone, href }, k) => (
-          <Reveal key={name} i={k + 1} className="grid">
-            <Link href={href} className="group/kpi card flex min-w-0 flex-col items-start px-2.5 py-3 transition-transform hover:-translate-y-0.5 sm:p-4.5">
-              <span className={cn("grid size-9 shrink-0 place-items-center rounded-xl max-sm:hidden transition-transform group-hover/kpi:scale-105", tone)}><Icon size={18} strokeWidth={2.2} /></span>
-              <span className="font-medium text-mute max-sm:text-[11px] whitespace-nowrap sm:mt-3">{name}</span>
-              <span className="text-[13px] font-semibold tracking-tight whitespace-nowrap sm:text-xl min-[1400px]:text-2xl"><Rolling value={value} format={rs} /></span>
-              <span className="mt-auto pt-1 text-[13px] text-mute max-sm:hidden">{note}</span>
-            </Link>
-          </Reveal>
-        ))}
-      </div>
-    </div>
+    <Reveal>
+      <section aria-label="Outstanding" className="on-dark panel grid gap-x-12 px-5 py-5 sm:px-7 min-[1180px]:grid-cols-[auto_minmax(0,1fr)] min-[1180px]:items-center">
+        <div><p className="text-white/70">Outstanding</p>
+        <p className="mt-0.5 text-[34px] leading-tight font-semibold tracking-[-.03em] sm:text-[44px]"><Rolling value={state.outstanding} format={rs} /></p></div>
+        <div className="mt-4 min-[1180px]:mt-0"><div aria-hidden className="flex h-2.5 gap-[3px]">{parts.filter((p) => p.v > 0).map((p) => <motion.i key={p.name} initial={{ flexGrow: 0 }} animate={{ flexGrow: p.v / all }} transition={{ duration: 0.8, ease: EASE }} className="min-w-1.5 basis-0 rounded-[4px]" style={{ background: p.c }} />)}</div>
+        <dl className="mt-3.5 grid grid-cols-2 gap-x-5 gap-y-4 sm:grid-cols-4">{parts.map((p) => (
+          <div key={p.name}><dt className="flex items-center gap-2 text-[13px] text-white/70"><i aria-hidden className="size-2 rounded-[3px]" style={{ background: p.c }} />{p.name}<span>{pct(p.v, all)}</span></dt>
+            <dd className="mt-0.5 text-[17px] font-semibold tracking-tight sm:text-xl"><Rolling value={p.v} format={rs} /></dd><dd className="text-[13px] text-white/70 max-sm:hidden">{p.note}</dd></div>
+        ))}</dl></div>
+      </section>
+    </Reveal>
+  );
+}
+
+const DID: Record<string, [typeof Send, string]> = { email_sent: [Send, "text-brand"], reply_received: [MessageSquareReply, "text-awaiting"], reply_acted: [Sparkles, "text-awaiting"], email_skipped: [CircleSlash, "text-mute"], promise_missed: [CalendarClock, "text-hold"], playbook_finished: [CalendarClock, "text-hold"] };
+
+/** The agent at work: the last few things it did, as they happen. */
+export function Live({ state }: { state: AppState }) {
+  const { data } = useData<LogEvent[]>(`events?type=${Object.keys(DID).join(",")}&limit=3`);
+  const { openInvoice } = usePanel();
+  const on = state.worker_alive && !state.sending_paused && !state.paused;
+  return (
+    <section aria-labelledby="live-h" className="card overflow-hidden">
+      <h2 id="live-h" className="flex items-center gap-2.5 px-4 pt-3.5 pb-1 font-semibold"><span aria-hidden className="relative grid size-2.5 place-items-center">{on && <i className="absolute size-2.5 animate-ping rounded-full bg-[#12a870]/60 motion-reduce:hidden" />}<i className={cn("size-2 rounded-full", on ? "bg-[#12a870]" : "bg-[#f5820b]")} /></span>{!state.worker_alive ? "Agent isn’t running" : state.sending_paused ? "Sending is paused" : state.paused ? "Agent waiting, clock paused" : "Agent at work"}</h2>
+      {!data?.length ? <p className="px-4 pt-1 pb-4 text-mute">{data ? "What the agent does appears here." : "Loading"}</p> : (
+        <ul className="pb-1.5"><AnimatePresence initial={false}>{data.map((e) => { const [Icon, tone] = DID[e.type] ?? [Send, "text-mute"]; return (
+          <motion.li key={e.id} layout initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} transition={{ duration: 0.35, ease: EASE }} className="overflow-hidden">
+            <button onClick={() => e.invoice_no && openInvoice(e.invoice_no)} className="grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-baseline gap-x-2.5 px-4 py-2 text-left hover:bg-paper"><Icon size={15} className={cn("translate-y-0.5 self-start", tone)} /><span className="min-w-0"><span className="block truncate font-medium">{e.customer ?? "Inbox"}</span><span className="line-clamp-2 text-[13px] leading-snug text-mute">{e.reason}</span></span><time className="text-[12px] text-mute">{shortDay(e.sim_time)}</time></button>
+          </motion.li>); })}</AnimatePresence></ul>
+      )}
+    </section>
   );
 }
 
@@ -69,7 +75,7 @@ export function PageHead({ title, state }: { title: string; state: AppState }) {
 }
 
 const DAY = 86400_000, SPAN = 14;
-const KINDS = [["emails", "Emails to send", "#2f4dbd"], ["due", "Payments promised", "#0f9a66"]] as const;
+const KINDS = [["emails", "Emails to send", "#3a5af0"], ["due", "Payments promised", "#0f9a66"]] as const;
 
 /** What the next two weeks hold: emails the agent will send, and payments customers promised. */
 export function Ahead({ invoices }: { invoices: InvoiceRow[] }) {

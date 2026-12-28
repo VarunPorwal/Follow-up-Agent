@@ -73,12 +73,12 @@ function Header() {
   const tab = ([href, label, short, Icon]: (typeof PAGES)[number]) => <Link key={href} href={href} aria-label={label} aria-current={active(href)} className="relative flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-mute aria-[current]:text-brand"><Icon size={21} />{short}{href === "/" && <Count n={state?.attention} className="absolute top-1.5 left-1/2 ml-1.5 min-w-4 px-1 text-[10px] leading-4" />}</Link>;
   return (
     <>
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col bg-[#fffdf9] shadow-[1px_0_0_var(--color-line),14px_0_34px_-22px_rgb(72_56_28/.3)] lg:flex">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r bg-[#fbfbfd] lg:flex">
         <div className="px-3.5 pt-5"><Link href="/" className="flex items-center gap-2.5 px-1.5 text-[15px] font-semibold tracking-tight"><Mark />Follow-Up Agent</Link>
-          <button onClick={() => dispatchEvent(new Event("open-palette"))} className="mt-4 flex min-h-10 w-full items-center gap-2.5 rounded-xl bg-paper px-3 text-mute hover:text-ink"><Search size={16} />Search<kbd className="ml-auto font-mono text-[11px]">⌘K</kbd></button></div>
+          <button onClick={() => dispatchEvent(new Event("open-palette"))} className="mt-4 flex min-h-10 w-full items-center gap-2.5 rounded-xl border bg-white px-3 text-mute hover:text-ink"><Search size={16} />Search<kbd className="ml-auto font-mono text-[11px]">⌘K</kbd></button></div>
         <div className="min-h-0 flex-1 overflow-y-auto px-3.5 pb-4">
           <nav aria-label="Pages" className="mt-3 space-y-0.5">
-            {[...PAGES, ...(state?.has_evals ? [["/evals", "Accuracy", "Accuracy", ChartColumn] as const] : [])].map(([href, label, , Icon]) => <Link key={href} href={href} aria-current={active(href)} className={cn(SIDE, "group/nav aria-[current]:text-brand-deep")}>{active(href) && <motion.i aria-hidden layoutId="nav" transition={{ type: "spring", stiffness: 420, damping: 34 }} className="absolute inset-0 rounded-xl bg-chasing-soft shadow-[inset_0_1px_0_#fff,0_2px_5px_-2px_rgb(24_44_125/.3)]" />}<Icon size={18} className="relative" /><span className="relative mr-auto">{label}</span>{href === "/" && <Count n={state?.attention} className="relative" />}</Link>)}
+            {[...PAGES, ...(state?.has_evals ? [["/evals", "Accuracy", "Accuracy", ChartColumn] as const] : [])].map(([href, label, , Icon]) => <Link key={href} href={href} aria-current={active(href)} className={cn(SIDE, "group/nav aria-[current]:text-brand-deep")}>{active(href) && <motion.i aria-hidden layoutId="nav" transition={{ type: "spring", stiffness: 420, damping: 34 }} className="absolute inset-0 rounded-xl bg-chasing-soft" />}<Icon size={18} className="relative" /><span className="relative mr-auto">{label}</span>{href === "/" && <Count n={state?.attention} className="relative" />}</Link>)}
           </nav>
           <Tools state={state} />
         </div>
@@ -91,7 +91,7 @@ function Header() {
         <Link href="/" aria-label="Follow-Up, home" className="flex items-center gap-2.5 font-semibold tracking-tight"><Mark />Follow-Up Agent</Link>
         <div className="ml-auto flex items-center"><Clock state={state} /><Menu state={state} /></div>
       </header>
-      <nav aria-label="Pages" className="fixed inset-x-3 bottom-3 z-30 grid h-16 grid-cols-4 rounded-2xl bg-[#fffdf9] shadow-[0_0_0_1px_rgb(110_88_48/.08),0_14px_36px_-6px_rgb(40_32_18/.4)] lg:hidden">
+      <nav aria-label="Pages" className="fixed inset-x-3 bottom-3 z-30 grid h-16 grid-cols-4 rounded-2xl bg-[#ffffff] shadow-[0_0_0_1px_rgb(30_36_72/.08),0_14px_36px_-6px_rgb(20_24_54/.4)] lg:hidden">
         {tab(PAGES[0])}{tab(PAGES[1])}
         <Link href="/" scroll={false} aria-label="Schedule" onClick={(e) => { if (path === "/") e.preventDefault(); showScheduler(); }} className="flex flex-col items-center justify-center text-[11px] font-medium text-mute"><span className="-mt-6 mb-0.5 balance grid size-12 place-items-center rounded-full text-white transition-transform active:scale-90"><CalendarPlus size={21} /></span>Schedule</Link>
         {tab(PAGES[2])}
@@ -147,7 +147,7 @@ function Menu({ state, side = "bottom" }: { state?: AppState; side?: "top" | "bo
   const router = useRouter();
   const { failed, done } = useToast();
   const post = (path: string, body: object, text: string) => async () => { try { await api(path, body); done(text); } catch (e) { failed(e); } };
-  const item = "flex min-h-10 cursor-pointer items-center gap-3 rounded-md px-3 outline-none data-[highlighted]:bg-[#f7f2e8]";
+  const item = "flex min-h-10 cursor-pointer items-center gap-3 rounded-md px-3 outline-none data-[highlighted]:bg-[#f3f4f9]";
   const M = DropdownMenu;
   return (
     <M.Root>

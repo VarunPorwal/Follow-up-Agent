@@ -114,7 +114,8 @@ Workspace (Next.js) ──▶ API + worker (FastAPI) ──▶ Postgres
 
 Built for someone with two minutes. The dashboard shows who has the next move and how much money that covers, then the decisions waiting for a person, with what the agent does next beside them.
 
-- **Decisions** are grouped by kind, so all the payments can be checked against one bank statement. Each row has the customer's own words and the two likeliest answers. Open a row for the full message, every option and why the agent asked. Messages that need care, such as a stop request, have no one-click answer. Most actions can be undone for 10 seconds.
+- **The agent at work** shows the last things it sent, read and decided, as they happen.
+- **Decisions** are grouped by kind, with tabs to see one kind at a time, so all the payments can be checked against one bank statement. Each row has the customer's own words and the two likeliest answers. Open a row for the full message, every option and why the agent asked. Messages that need care, such as a stop request, have no one-click answer. Most actions can be undone for 10 seconds.
 - **The next email can be rewritten.** Sending an invoice back to chasing, answering a request and sending a failed email again all show the exact email first. A person can change the words and the day, or send it as it is. **Edit next email** on any invoice does the same. The new words are used once, the change is logged, and the playbook carries on after it.
 - **Schedule a follow-up** takes an invoice, a day and one button. It starts a new chase or moves the next email of one already running. Later playbook emails keep their spacing from it. Invoices with an open question or a promised date can't be scheduled over.
 - **Next two weeks** charts the emails planned and the payments promised, day by day.

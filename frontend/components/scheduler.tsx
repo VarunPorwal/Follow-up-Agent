@@ -65,7 +65,7 @@ export function Scheduler({ state, invoices }: { state: AppState; invoices: Invo
   }
   return (
     <section id="schedule" aria-labelledby="schedule-h" className="card scroll-mt-20">
-      <h2 id="schedule-h" className="flex items-center gap-2.5 border-b px-4 py-3 font-semibold"><span className="grid size-7 place-items-center rounded-lg bg-chasing-soft text-brand"><CalendarClock size={16} strokeWidth={2.2} /></span>Schedule a follow-up</h2>
+      <h2 id="schedule-h" className="flex items-center gap-2.5 border-b px-4 py-3 font-semibold"><CalendarClock size={17} strokeWidth={2.2} className="text-brand" />Schedule a follow-up</h2>
       <div className="space-y-3 p-4">
         {picked ? (
           <div className="flex items-start gap-2 rounded-md bg-paper py-2 pr-1.5 pl-3">
@@ -104,7 +104,7 @@ export function Upcoming({ invoices }: { invoices: InvoiceRow[] }) {
       {!list.length ? <p className="px-4 py-3 text-mute">Nothing is scheduled yet.</p> : (
         <ul className="divide-y">
           {(all ? list : list.slice(0, 4)).map((i) => (
-            <li key={i.invoice_no} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2.5 py-2.5 pr-2 pl-4 transition-colors last:rounded-b-[18px] hover:bg-[#fbf6ec]">
+            <li key={i.invoice_no} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2.5 py-2.5 pr-2 pl-4 transition-colors last:rounded-b-[18px] hover:bg-[#f8f8fb]">
               <Avatar name={i.customer} />
               <button onPointerEnter={() => prefetch(`invoices/${i.invoice_no}`)} onClick={() => openInvoice(i.invoice_no)} className="min-w-0 text-left"><span className="block truncate font-medium">{i.customer}</span><span className="block truncate text-[13px] text-mute">{shortDay(i.next.at!)}, {i.status === "PROMISED" ? "promised to pay" : i.next.text === "Hand to a person" ? "comes to you if unanswered" : i.next.text.toLowerCase()}</span></button>
               {canSchedule(i) && <button onClick={() => change(i.invoice_no)} aria-label={`Change the day for ${i.customer}, ${i.invoice_no}`} className="min-h-9 rounded-md px-2.5 text-[13px] font-medium text-brand hover:bg-paper">Change</button>}

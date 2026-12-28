@@ -13,7 +13,7 @@ import { StatusChip, WITH_PERSON } from "@/components/status";
 /** Four piles. The two that matter now are open, the others say how much is in them. */
 const PILES: { name: string; has: Status[]; bar: string; open?: boolean }[] = [
   { name: "Needs a decision", has: WITH_PERSON, bar: "bg-[#f5820b]", open: true }, { name: "In progress", has: ["CHASING", "PROMISED"], bar: "bg-brand", open: true },
-  { name: "Not started", has: ["NOT_STARTED"], bar: "bg-[#d8cfbd]" }, { name: "Finished", has: ["PAID", "CLOSED"], bar: "bg-[#12a870]" },
+  { name: "Not started", has: ["NOT_STARTED"], bar: "bg-[#cdd1de]" }, { name: "Finished", has: ["PAID", "CLOSED"], bar: "bg-[#12a870]" },
 ];
 
 export default function Invoices() {

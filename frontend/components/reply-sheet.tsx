@@ -71,7 +71,7 @@ function Inbox({ chosen, pick }: { chosen: string; pick: (no: string) => void })
           {state.can_simulate && (
             <div className="space-y-3 text-[13px]">
               {[["From the brief", mine.filter(usable).map((s) => [s.text, s.invoice_nos] as const)], ["Quick replies", ALWAYS.map((t) => [t, undefined] as const)], ["Try to trick it", ATTACKS.map((t) => [t.replace("{no}", inv.invoice_no), undefined] as const)]].map(([title, list]) => !!(list as unknown[]).length && (
-                <div key={title as string}><h3 className="mb-1.5 font-medium">{title as string}</h3><div className="flex flex-wrap gap-1.5">{(list as (readonly [string, string[] | undefined])[]).map(([t, nos]) => <button key={t} type="button" onClick={() => use(t, nos)} className={cn("rounded-md border bg-card px-2.5 py-1.5 text-left hover:border-brand hover:bg-[#f7f2e8]", text === t && "border-brand bg-[#f7f2e8]")}>{t}</button>)}</div></div>
+                <div key={title as string}><h3 className="mb-1.5 font-medium">{title as string}</h3><div className="flex flex-wrap gap-1.5">{(list as (readonly [string, string[] | undefined])[]).map(([t, nos]) => <button key={t} type="button" onClick={() => use(t, nos)} className={cn("rounded-md border bg-card px-2.5 py-1.5 text-left hover:border-brand hover:bg-[#f3f4f9]", text === t && "border-brand bg-[#f3f4f9]")}>{t}</button>)}</div></div>
               ))}
             </div>
           )}
