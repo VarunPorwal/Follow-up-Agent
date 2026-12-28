@@ -74,7 +74,7 @@ Open <http://localhost:3000>. `uv run python -m app.doctor` checks the settings,
 | Command | What it does |
 |---|---|
 | `make demo-reply N=8` | Sends sample reply 8 as the customer. That invoice must have been emailed first |
-| `make test` | 138 tests, no keys needed |
+| `make test` | 139 tests, no keys needed |
 | `make eval` | Measures the AI and writes `backend/evals/report.md`. About 170 Gemini calls |
 | `make crash` | Kills the backend without warning, then starts it again |
 | `make reset` | Deletes everything and reloads the 43 invoices |
@@ -228,7 +228,7 @@ Do these in order. Keys go into each site's settings, never into the repository.
 2. **Backend, on [Render](https://dashboard.render.com/blueprints).** Choose New, then Blueprint, and pick this repository. It reads [`render.yaml`](render.yaml) and asks for `DATABASE_URL` (from step 1) and `GEMINI_API_KEY`. When it is live, copy its address and the `API_KEY` it made (Environment tab).
 3. **Website, on [Vercel](https://vercel.com/new).** Import this repository, set the root directory to `frontend`, and add `BACKEND_URL` (the Render address, with no slash at the end), `API_KEY` (from Render) and `DEMO_PASSCODE` (you choose it). The site stays shut without a passcode.
 
-This runs free, with real AI and pretend email. A free Render instance sleeps after 15 minutes without visitors and takes about a minute to wake.
+This runs free, with real AI and pretend email. A free Render instance sleeps after 15 minutes without visitors and takes about a minute to wake, so the backend visits itself every 10 minutes until `KEEP_AWAKE_UNTIL` (1 January 2027 by default). That also keeps the Neon database running, which uses up its free monthly hours, so don't set it far ahead.
 
 **For real Gmail**, move the Render service to a paid instance, because free ones block the ports that send mail. Then set `MAIL_MODE=gmail` and the four email settings there. Once it restarts, choose **Reset the demo** in the sidebar, so the invoices use your addresses.
 

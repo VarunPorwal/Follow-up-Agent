@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 
 from . import engine, views
+from .awake import stay_awake
 from .clock import set_clock, sim_now, system
 from .config import get_settings
 from .db import read, tx
@@ -37,7 +38,11 @@ async def lifespan(app: FastAPI):
         worker = Worker()
         thread = threading.Thread(target=worker.run, name="worker")
         thread.start()
+    stop = threading.Event()
+    if get_settings().render_external_url:
+        threading.Thread(target=stay_awake, args=(stop,), name="stay-awake", daemon=True).start()
     yield
+    stop.set()
     if worker:
         worker.stop_event.set()
         thread.join(timeout=30)

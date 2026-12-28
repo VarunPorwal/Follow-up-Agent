@@ -44,6 +44,8 @@ class Settings(BaseSettings):
     worker_mode: Literal["embedded", "separate", "off"] = "embedded"
     lease_seconds: float = 15
     undo_seconds: float = 10
+    render_external_url: str = ""  # set by Render itself
+    keep_awake_until: date = date(2027, 1, 1)  # a free Render instance is kept from sleeping up to this day
     api_key: str = ""
     ai_wait_minutes: float = 5  # how long an unread reply waits for Gemini before a person gets it
     allow_reset: bool = not os.environ.get("RENDER")  # reset deletes the log, so it is off on a server

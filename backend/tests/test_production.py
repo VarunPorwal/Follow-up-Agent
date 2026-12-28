@@ -314,3 +314,31 @@ def test_a_hanging_ai_call_is_asked_again():
     with pytest.raises(ValueError):
         first_answer(broken, "q", wait=0.1)
     assert len(calls) == 1  # an error isn't silence: the usual retry rules decide what happens next
+
+
+def test_a_hosted_backend_visits_itself_until_the_chosen_day(monkeypatch):
+    from datetime import date
+    from threading import Event
+
+    import httpx
+
+    from app import awake
+    from app.config import get_settings
+
+    seen, stop = [], Event()
+
+    def head(url, timeout):
+        seen.append(url)
+        if len(seen) == 1:
+            raise httpx.ConnectError("down")
+        stop.set()
+
+    monkeypatch.setattr(awake.httpx, "head", head)
+    monkeypatch.setattr(get_settings(), "render_external_url", "https://example.com/")
+    monkeypatch.setattr(get_settings(), "keep_awake_until", date(2099, 1, 1))
+    awake.stay_awake(stop, every=0.01)
+    assert seen == ["https://example.com/health"] * 2  # one failure doesn't end it
+    stop.clear()
+    monkeypatch.setattr(get_settings(), "keep_awake_until", date(2020, 1, 1))
+    awake.stay_awake(stop, every=0.01)
+    assert len(seen) == 2
