@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, Loader2 } from "lucide-react";
 import type { EmailItem, InvoiceDetail, InvoiceRow, ReplyItem, Sample } from "@/lib/types";
-import { api, refresh, useAppState, useData } from "@/lib/data";
+import { api, poke, refresh, useAppState, useData } from "@/lib/data";
 import { cn } from "@/lib/cn";
 import { ReadingTrace } from "./conversation";
 import { StatusChip } from "./status";
@@ -72,7 +72,7 @@ function Inbox({ chosen, pick }: { chosen: string; pick: (no: string) => void })
               <div className="mt-2 flex items-center gap-3"><button disabled={!text.trim() || sending} className="btn btn-primary">{sending ? "Sending" : "Send reply"}</button>{paused.current && state.paused && <span className="text-[13px] text-mute">The clock waits until you send.</span>}</div>
             </form>
           ) : <p className="rounded-lg border p-4">Reply from the real inbox, <b className="font-medium">{state.customer_inbox}</b>. Every customer&rsquo;s email arrives there. To reply from this page instead, add CUSTOMER_APP_PASSWORD to the settings.</p>}
-          {sentAfter !== null && <Progress m={arrived} invoice={inv} />}
+          {sentAfter !== null && <Progress m={arrived} invoice={inv} problem={!state.worker_alive ? "The agent isn’t running, so it hasn’t picked this up yet." : state.ai_error} />}
           {state.can_simulate && (
             <div className="space-y-3 text-[13px]">
               {[["From the brief", mine.filter(usable).map((s) => [s.text, s.invoice_nos] as const)], ["Quick replies", ALWAYS.map((t) => [t, undefined] as const)], ["Try to trick it", ATTACKS.map((t) => [t.replace("{no}", inv.invoice_no), undefined] as const)]].map(([title, list]) => !!(list as unknown[]).length && (
@@ -86,12 +86,19 @@ function Inbox({ chosen, pick }: { chosen: string; pick: (no: string) => void })
   );
 }
 
-function Progress({ m, invoice }: { m?: ReplyItem; invoice: InvoiceRow }) {
+function Progress({ m, invoice, problem }: { m?: ReplyItem; invoice: InvoiceRow; problem: string | null }) {
+  const decided = m?.status === "PROCESSED";
+  useEffect(() => {
+    if (decided) { refresh(); return; }  // bring the rest of the page up to date
+    const t = setInterval(() => poke(`invoices/${invoice.invoice_no}`), 800);
+    return () => clearInterval(t);
+  }, [decided, invoice.invoice_no]);
   const steps: [string, boolean][] = [["Delivered to the agent", !!m], ["Matched and read", m?.status === "PROCESSED"], ["Decided", m?.status === "PROCESSED"]];
   const at = steps.findIndex(([, d]) => !d);
   return (
     <section aria-live="polite" className="rise rounded-lg border p-4">
       <ol className="flex flex-wrap gap-x-5 gap-y-1.5">{steps.map(([l, d], k) => <li key={l} className={cn("flex items-center gap-1.5", d ? "font-medium" : "text-mute")}>{d ? <Check size={15} className="text-paid" /> : k === at ? <Loader2 size={15} className="animate-spin" /> : <i className="size-[15px] rounded-full border" />}{l}</li>)}</ol>
+      {problem && m?.status !== "PROCESSED" && <p className="mt-2 text-[13px] text-hold">{problem}</p>}
       {m?.status === "PROCESSED" && <div className="mt-3"><p className="flex flex-wrap items-center gap-2">{invoice.invoice_no} is now <StatusChip status={invoice.status} /></p><ReadingTrace m={m} open /></div>}
     </section>
   );

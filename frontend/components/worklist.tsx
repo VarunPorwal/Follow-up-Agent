@@ -3,7 +3,7 @@ import { useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Banknote, CalendarClock, Check, ChevronDown, Clock, MailX, MessageCircle, ShieldAlert, TriangleAlert } from "lucide-react";
 import type { Action, AppState, CaseDetail, CaseRow, InvoiceRow, ReplyItem } from "@/lib/types";
-import { api, useData } from "@/lib/data";
+import { api, prefetch, useData } from "@/lib/data";
 import { cn } from "@/lib/cn";
 import { plural, rs, shortDay } from "@/lib/format";
 import { useToast } from "./actions";
@@ -90,7 +90,7 @@ function Row({ c, open, first, toggle, onDone }: { c: CaseRow; open: boolean; fi
   const { run, busy } = useAct(c, onDone);
   const choose = (a: Action) => (a.needs ? toggle(a.id) : void run(a));
   return (
-    <motion.li exit={LEAVE} transition={{ duration: 0.3, ease: EASE }} className={cn("group/row transition-colors", open ? "bg-[#fffefb]" : "hover:bg-[#fbf6ec]")}>
+    <motion.li onPointerEnter={() => prefetch(`cases/${c.id}`)} exit={LEAVE} transition={{ duration: 0.3, ease: EASE }} className={cn("group/row transition-colors", open ? "bg-[#fffefb]" : "hover:bg-[#fbf6ec]")}>
       <div className="grid items-center gap-x-3 gap-y-3 px-4 py-3 max-md:grid-cols-[minmax(0,1fr)] min-[1400px]:gap-x-4 min-[1400px]:px-5 md:grid-cols-[minmax(0,1fr)_17.25rem]">
         <button onClick={() => toggle()} aria-expanded={open} className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 text-left">
           <Avatar name={c.invoice?.customer ?? c.sender ?? "?"} />

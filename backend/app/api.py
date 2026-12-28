@@ -15,7 +15,7 @@ from sqlalchemy import select
 from . import engine, views
 from .clock import set_clock, sim_now, system
 from .config import get_settings
-from .db import tx
+from .db import read, tx
 from .engine import CheckedReading, Conflict, Instalment, RuleError, log
 from .mail.simulate import customer_reply, samples, send_as_customer
 from .mail.transport import Ambiguous, NotSent, Refused
@@ -64,7 +64,7 @@ def value_error(_, e: ValueError):
 
 @app.get("/health")
 def health():
-    with tx() as s:
+    with read() as s:
         system(s)
     return {"ok": True}
 
@@ -83,19 +83,19 @@ def _invoice(s, no: str, lock=False) -> Invoice:
 
 @r.get("/state")
 def get_state():
-    with tx() as s:
+    with read() as s:
         return views.state(s)
 
 
 @r.get("/cases")
 def get_cases():
-    with tx() as s:
+    with read() as s:
         return views.cases(s)
 
 
 @r.get("/cases/{case_id}")
 def get_case(case_id: int):
-    with tx() as s:
+    with read() as s:
         c = s.get(Case, case_id)
         if not c:
             raise HTTPException(404, "That case doesn't exist.")
@@ -104,20 +104,20 @@ def get_case(case_id: int):
 
 @r.get("/invoices")
 def get_invoices():
-    with tx() as s:
+    with read() as s:
         return views.summaries(s, list(s.scalars(select(Invoice).order_by(Invoice.invoice_no))))
 
 
 @r.get("/invoices/{no}")
 def get_invoice(no: str):
-    with tx() as s:
+    with read() as s:
         return views.invoice_detail(s, _invoice(s, no))
 
 
 @r.get("/events")
 def get_events(invoice_no: str | None = None, customer: str | None = None, type: str | None = None, actor: str | None = None,
                before_id: int | None = None, limit: int = 100):
-    with tx() as s:
+    with read() as s:
         return views.events(s, invoice_no=invoice_no, customer=customer, type=type, actor=actor, before_id=before_id, limit=limit)
 
 
@@ -136,7 +136,7 @@ def get_samples():
 
 @r.get("/lessons")
 def get_lessons():
-    with tx() as s:
+    with read() as s:
         return [dict(id=l.id, phrase=l.phrase, intent=l.intent, scope=l.scope, active=l.active, author=l.author) for l in s.scalars(select(Lesson).order_by(Lesson.id.desc()))]
 
 

@@ -19,6 +19,9 @@ services:
         value: gemini
       - key: GEMINI_API_KEY
         sync: false
+      # Google's library takes many seconds to load on a small instance. This calls Gemini without it.
+      - key: GEMINI_TRANSPORT
+        value: bearer
       - key: MAIL_MODE
         value: fake
       # Lets the workspace reload the invoices, which is needed after switching to real email.

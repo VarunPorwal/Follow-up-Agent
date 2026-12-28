@@ -49,6 +49,15 @@ async function load(path: string) {
   if (e.again) { e.again = false; void load(path); return; }
   if (e.subs.size) e.timer = setTimeout(() => (document.hidden ? null : void load(path)), POLL);
 }
+/** Fetch something the person is about to open, so it is there when they do. */
+export function prefetch(path: string) {
+  const e = entry(path);
+  if (e.data === undefined && !e.busy) void load(path);
+}
+/** Look again now instead of at the next poll, unless a look is already under way. */
+export function poke(path: string) {
+  if (!entry(path).busy) void load(path);
+}
 /** Reload everything on screen, straight after an action. */
 export function refresh() {
   cache.forEach((e, path) => { if (e.subs.size) void load(path); else cache.delete(path); });

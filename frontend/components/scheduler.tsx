@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { CalendarClock, ChevronDown, Search, X } from "lucide-react";
 import type { AppState, InvoiceRow } from "@/lib/types";
-import { api, useData, useSimNow } from "@/lib/data";
+import { api, prefetch, useData, useSimNow } from "@/lib/data";
 import { cn } from "@/lib/cn";
 import { isoDay, plural, rs, shortDay } from "@/lib/format";
 import { Avatar } from "./avatar";
@@ -104,7 +104,7 @@ export function Upcoming({ invoices }: { invoices: InvoiceRow[] }) {
           {(all ? list : list.slice(0, 4)).map((i) => (
             <li key={i.invoice_no} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2.5 py-2.5 pr-2 pl-4 transition-colors last:rounded-b-[18px] hover:bg-[#fbf6ec]">
               <Avatar name={i.customer} />
-              <button onClick={() => openInvoice(i.invoice_no)} className="min-w-0 text-left"><span className="block truncate font-medium">{i.customer}</span><span className="block truncate text-[13px] text-mute">{shortDay(i.next.at!)}, {i.status === "PROMISED" ? "promised to pay" : i.next.text === "Hand to a person" ? "comes to you if unanswered" : i.next.text.toLowerCase()}</span></button>
+              <button onPointerEnter={() => prefetch(`invoices/${i.invoice_no}`)} onClick={() => openInvoice(i.invoice_no)} className="min-w-0 text-left"><span className="block truncate font-medium">{i.customer}</span><span className="block truncate text-[13px] text-mute">{shortDay(i.next.at!)}, {i.status === "PROMISED" ? "promised to pay" : i.next.text === "Hand to a person" ? "comes to you if unanswered" : i.next.text.toLowerCase()}</span></button>
               {canSchedule(i) && <button onClick={() => change(i.invoice_no)} aria-label={`Change the day for ${i.customer}, ${i.invoice_no}`} className="min-h-9 rounded-md px-2.5 text-[13px] font-medium text-brand hover:bg-paper">Change</button>}
             </li>
           ))}

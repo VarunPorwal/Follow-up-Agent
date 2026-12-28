@@ -15,8 +15,11 @@ def real_now() -> datetime:
 
 
 def system(s: Session, lock: bool = False) -> System:
-    q = select(System).where(System.id == 1)
-    return s.execute(q.with_for_update() if lock else q).scalar_one()
+    """Looked up once in each transaction, unless it is being locked for a change."""
+    if not lock:
+        s.info["system"] = found = s.get_one(System, 1)  # held here, because a session forgets rows nobody holds
+        return found
+    return s.execute(select(System).where(System.id == 1).with_for_update().execution_options(populate_existing=True)).scalar_one()
 
 
 def sim_at(sys: System, real: datetime) -> datetime:

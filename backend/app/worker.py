@@ -6,16 +6,16 @@ import threading
 import time
 from datetime import timedelta
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import DataError
 
-from .clock import real_now, system
+from .clock import real_now, sim_now, system
 from .config import get_settings
-from .db import tx
-from .engine import check_finished_playbooks, check_promises
+from .db import read, tx
+from .engine import CHASING, check_finished_playbooks, check_promises
 from .mail.transport import NotSent, transport
-from .models import Message, WorkerLease
+from .models import FakeMail, Invoice, Message, Outbox, Promise, System, WorkerLease
 from .pipeline import AIWait, give_up, process, store, store_unreadable
 from .sender import due_invoices, recover, send_one
 
@@ -104,8 +104,25 @@ class Worker:
                 logger.exception("Reply %s failed", mid)
                 give_up(mid)
 
+    def work_waiting(self) -> bool:
+        """One question to the database, so a quiet agent costs a single round trip and notices a new reply at once."""
+        quick = lambda q: q.scalar_subquery()
+        chasing = select(func.min(Invoice.next_action_at)).where(Invoice.status == CHASING)
+        with read() as s:
+            sys, unread, sending, due, promised, inbox = s.execute(select(
+                System, quick(select(func.count()).select_from(Message).where(Message.status == "NEW")),
+                quick(select(func.count()).select_from(Outbox).where(Outbox.status == "SENDING")), quick(chasing),
+                quick(select(func.min(Promise.due_date)).where(Promise.status == "ACTIVE")),
+                quick(select(func.max(FakeMail.id)).where(FakeMail.folder == "inbox"))).where(System.id == 1)).one()
+            now = sim_now(s)
+            arrived = not self.poll_seconds and (sys.mail_cursor is None or (inbox or 0) > int(sys.mail_cursor))
+            return bool(unread or sending or arrived or (due and due <= now) or (promised and promised < now.date()))
+
     def tick(self):
         if not self.has_lease and not self.renew():
+            return
+        inbox_due = self.poll_seconds and time.monotonic() >= self.next_poll
+        if not inbox_due and not self.work_waiting():
             return
         try:
             self.fetch()

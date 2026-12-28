@@ -246,3 +246,42 @@ def test_scheduling_can_be_undone_and_respects_the_rules(w):
 def clock_day():
     with db.tx() as s:
         return clock.sim_now(s).astimezone(clock.IST).date()
+
+
+def test_a_refused_sdk_call_is_tried_again_without_the_sdk(monkeypatch):
+    from app.ai import client
+    from app.ai.schema import ReadingOut
+    from app.config import get_settings
+
+    class Refused(Exception):
+        status_code = 400
+
+    monkeypatch.setattr(get_settings(), "gemini_transport", "bearer")
+    monkeypatch.setattr(client.Gemini, "sdk_failed", False)
+    g = client.Gemini()
+    g.sdk = object()
+    monkeypatch.setattr(g, "_call_sdk", lambda _: (_ for _ in ()).throw(Refused()))
+    monkeypatch.setattr(g, "_call_bearer", lambda _: ("{}", 1, 1))
+    monkeypatch.setattr(ReadingOut, "model_validate_json", classmethod(lambda cls, raw: raw))
+    assert g._read("hello", "a-model").out == "{}"
+    assert client.Gemini.sdk_failed
+
+
+def test_a_quiet_worker_asks_one_question():
+    from sqlalchemy import event
+
+    from app import db
+    from app.worker import Worker
+
+    w = Worker()
+    w.tick()
+    w.tick()
+    seen = []
+    hit = lambda *a: seen.append(a[2])
+    event.listen(db.engine(), "before_cursor_execute", hit)
+    try:
+        w.tick()
+    finally:
+        event.remove(db.engine(), "before_cursor_execute", hit)
+        w.release()
+    assert len(seen) == 1

@@ -74,7 +74,7 @@ Open <http://localhost:3000>. `uv run python -m app.doctor` checks the settings,
 | Command | What it does |
 |---|---|
 | `make demo-reply N=8` | Sends sample reply 8 as the customer. That invoice must have been emailed first |
-| `make test` | 126 tests, no keys needed |
+| `make test` | 128 tests, no keys needed |
 | `make eval` | Measures the AI and writes `backend/evals/report.md`. About 170 Gemini calls |
 | `make crash` | Kills the backend without warning, then starts it again |
 | `make reset` | Deletes everything and reloads the 43 invoices |
@@ -221,7 +221,7 @@ Still needed before emailing real customers:
 
 Do these in order. Keys go into each site's settings, never into the repository.
 
-1. **Database, on [Neon](https://console.neon.tech).** Create a project and copy the connection string with **Connection pooling turned off**.
+1. **Database, on [Neon](https://console.neon.tech).** Create a project in **AWS Asia Pacific (Singapore)**, the same region as the other two, because every screen makes several trips to the database. Copy the connection string with **Connection pooling turned off**.
 2. **Backend, on [Render](https://dashboard.render.com/blueprints).** Choose New, then Blueprint, and pick this repository. It reads [`render.yaml`](render.yaml) and asks for `DATABASE_URL` (from step 1) and `GEMINI_API_KEY`. When it is live, copy its address and the `API_KEY` it made (Environment tab).
 3. **Website, on [Vercel](https://vercel.com/new).** Import this repository, set the root directory to `frontend`, and add `BACKEND_URL` (the Render address, with no slash at the end), `API_KEY` (from Render) and `DEMO_PASSCODE` (you choose it). The site stays shut without a passcode.
 

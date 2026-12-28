@@ -480,7 +480,7 @@ def check_finished_playbooks(s: Session):
 
 # ---------------------------------------------------------------- what a person can do
 
-def actions_for(s: Session, case: Case) -> list[dict]:
+def actions_for(s: Session, case: Case, promises: list[Promise] | None = None) -> list[dict]:
     """The buttons on a case, each with the exact effect it will have. The API refuses anything not listed here."""
     inv = case.invoice
     if inv is None:
@@ -488,7 +488,7 @@ def actions_for(s: Session, case: Case) -> list[dict]:
                 dict(id="ignore", label="Ignore", effect="The reply stays in the log. Nothing else changes.")]
     codes = {r["code"] for r in case.reasons}
     plan = describe_plan(resume_plan(s, inv))
-    later = [p for p in active_promises(s, inv) if p.due_date >= sim_now(s).date()]
+    later = [p for p in (active_promises(s, inv) if promises is None else promises) if p.due_date >= sim_now(s).date()]
     resume_ = lambda label: dict(id="resume", label=label, effect=f"Chasing resumes. {plan}.")
     close = dict(id="close", label="Close with a note", effect="The invoice is closed. No more emails are sent.", needs="note")
     agree = dict(id="set_promise", label="Agree a date", effect="Chasing waits until that day has passed.", needs="promise")

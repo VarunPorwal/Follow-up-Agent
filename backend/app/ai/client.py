@@ -52,12 +52,13 @@ def _is_transient(e: Exception) -> bool:
 
 class Gemini:
     main_rests_until = 0.0
+    sdk_failed = False  # the SDK was refused, so this process uses the plain endpoint
 
     def __init__(self):
         self.cfg = get_settings()
         self.schema = ReadingOut.model_json_schema()
         self.sdk = None
-        if self.cfg.gemini_transport == "sdk":
+        if self.cfg.gemini_transport == "sdk" and not Gemini.sdk_failed:
             if not self.cfg.gemini_api_key:
                 raise AIUnavailable("GEMINI_API_KEY is not set.")
             from google import genai
@@ -100,15 +101,18 @@ class Gemini:
 
     def _read(self, prompt: str, model: str) -> AIResult:
         self.model = model
-        call = self._call_sdk if self.sdk else self._call_bearer
         for attempt in range(3):
             t = time.monotonic()
+            call = self._call_sdk if self.sdk else self._call_bearer
             try:
                 raw, tin, tout = call(prompt)
                 break
             except Exception as e:  # noqa: BLE001 - the SDK raises several unrelated types
                 if _daily_quota_spent(e):
                     raise QuotaSpent(f"Today's Gemini quota for {model} is used up. Enable billing, or set another GEMINI_MODEL.") from e
+                if self.sdk and attempt < 2 and not _is_transient(e):
+                    self.sdk, Gemini.sdk_failed = None, True  # same key and prompt, simpler request
+                    continue
                 if attempt == 2 or not _is_transient(e):
                     # The error text can hold request details, so only its type and code are kept.
                     code = getattr(getattr(e, "response", None), "status_code", None) or getattr(e, "status_code", None) or getattr(e, "code", "")

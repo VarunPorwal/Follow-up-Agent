@@ -9,7 +9,7 @@ from .clock import IST, real_now, sim_now, system
 from .config import get_settings
 from .engine import (CHASING, FINISHED, INTENT_LABEL, NOT_STARTED, PROMISED, STATUS_LABEL, SUBTYPE_LABEL, actions_for,
                      gap_before, last_step, primary_reason, suggested_action)
-from .models import Case, Customer, Event, Invoice, Message, Outbox, Promise, Reading, WorkerLease
+from .models import Case, Customer, Event, Invoice, Message, Outbox, Promise, Reading, System, WorkerLease
 from .pipeline import hints
 from .text import long_date, playbook, rs, short_date
 
@@ -19,16 +19,19 @@ def iso(d: datetime | None) -> str | None:
 
 
 def state(s: Session) -> dict:
-    cfg, sys, lease = get_settings(), system(s), s.get(WorkerLease, 1)
-    counts = dict(s.execute(select(Invoice.status, func.count()).group_by(Invoice.status)).all())
-    due = s.scalar(select(func.sum(Invoice.amount - Invoice.received)).where(Invoice.status.not_in(FINISHED)))
+    cfg = get_settings()
+    sys, expires, attention = s.execute(select(
+        System, select(WorkerLease.expires_real).where(WorkerLease.id == 1).scalar_subquery(),
+        select(func.count()).select_from(Case).where(Case.status == "OPEN").scalar_subquery()).where(System.id == 1)).one()
+    rows = s.execute(select(Invoice.status, func.count(), func.sum(Invoice.amount - Invoice.received)).group_by(Invoice.status)).all()
+    counts, due = {st: n for st, n, _ in rows}, sum(total for st, _, total in rows if st not in FINISHED)
     return dict(
         sim_now=iso(sim_now(s)), day_seconds=sys.day_seconds, paused=sys.clock_paused, sending_paused=sys.sending_paused,
         mail_mode=cfg.mail_mode, ai_mode=cfg.ai_mode, model=cfg.gemini_model if cfg.ai_mode == "gemini" else "keyword reader",
         last_inbox_check=iso(sys.last_inbox_check), mail_error=sys.mail_error, ai_error=sys.ai_error, ai_last_ok=iso(sys.ai_last_ok),
-        worker_alive=bool(lease and lease.expires_real > real_now()), emails_this_run=sys.emails_this_run, max_emails=cfg.max_emails_per_run,
-        counts={k: counts.get(k, 0) for k in STATUS_LABEL}, attention=s.scalar(select(func.count()).select_from(Case).where(Case.status == "OPEN")),
-        outstanding=int(due or 0), can_simulate=cfg.mail_mode == "fake" or bool(cfg.customer_app_password), can_reset=cfg.allow_reset,
+        worker_alive=bool(expires and expires > real_now()), emails_this_run=sys.emails_this_run, max_emails=cfg.max_emails_per_run,
+        counts={k: counts.get(k, 0) for k in STATUS_LABEL}, attention=attention,
+        outstanding=int(due), can_simulate=cfg.mail_mode == "fake" or bool(cfg.customer_app_password), can_reset=cfg.allow_reset,
         undo_seconds=cfg.undo_seconds, customer_inbox=cfg.customer_email, has_evals=(cfg.evals_dir / "report.json").exists())
 
 
@@ -148,12 +151,15 @@ def cases(s: Session) -> list[dict]:
     rows = s.scalars(select(Case).where(Case.status == "OPEN")).all()
     summary = {x["invoice_no"]: x for x in summaries(s, [c.invoice for c in rows if c.invoice])}
     now = real_now()
+    active = defaultdict(list)
+    for p in s.scalars(select(Promise).where(Promise.invoice_id.in_([c.invoice_id for c in rows if c.invoice_id]), Promise.status == "ACTIVE").order_by(Promise.due_date, Promise.id)):
+        active[p.invoice_id].append(p)
     out = []
     for c in rows:
         top = primary_reason(c)
         quote = next((r["evidence"] for r in reversed(c.reasons) if r["evidence"]), None)
         orphan = s.get(Message, c.message_id) if c.message_id and not c.invoice else None
-        out.append(dict(id=c.id, version=c.version, actions=actions_for(s, c), priority=c.priority, code=top["code"], label=top["label"], text=top["text"],
+        out.append(dict(id=c.id, version=c.version, actions=actions_for(s, c, active[c.invoice_id]), priority=c.priority, code=top["code"], label=top["label"], text=top["text"],
                         quote=quote or (orphan.clean_text[:160] if orphan else None), extra=len({r["label"] for r in c.reasons}) - 1,
                         opened_real=iso(c.opened_real), opened_sim=iso(c.opened_sim), waiting_seconds=(now - c.opened_real).total_seconds(),
                         invoice=summary.get(c.invoice.invoice_no) if c.invoice else None, sender=orphan.from_email if orphan else None))
