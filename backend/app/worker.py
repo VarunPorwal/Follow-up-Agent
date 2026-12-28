@@ -4,6 +4,8 @@ import os
 import secrets
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import nullcontext
 from datetime import timedelta
 
 from sqlalchemy import func, select
@@ -30,10 +32,12 @@ class Worker:
         self.stop_event = threading.Event()
         self.has_lease = False
         self.next_poll = 0.0
+        self.last_fetch_at = 0.0
         self.mail_backoff = 0.0
         self.mail_failures = 0
         self.ai_backoff = 0.0
         self.poll_seconds = 0 if get_settings().mail_mode == "fake" else get_settings().inbox_poll_seconds
+        self.reply_workers = 4
 
     # -- lease
     def renew(self) -> bool:
@@ -62,7 +66,9 @@ class Worker:
         more = True
         while more:
             cursor, more = self.fetch_batch(cursor)
-        self.next_poll = time.monotonic() + self.poll_seconds
+        now = time.monotonic()
+        self.last_fetch_at = now
+        self.next_poll = now + self.poll_seconds
 
     def fetch_batch(self, cursor: str | None) -> tuple[str, bool]:
         try:
@@ -92,17 +98,48 @@ class Worker:
     def process_new(self):
         if time.monotonic() < self.ai_backoff:
             return  # unread replies wait, and nothing is sent to those customers meanwhile
-        with tx() as s:
-            ids = list(s.scalars(select(Message.id).where(Message.status == "NEW").order_by(Message.id)))
-        for mid in ids:
-            try:
-                process(mid, self.ai)
-            except AIWait:
-                self.ai_backoff = time.monotonic() + 20
-                return
-            except Exception:  # noqa: BLE001 - one bad email must not block the rest
-                logger.exception("Reply %s failed", mid)
-                give_up(mid)
+        with read() as s:
+            rows = list(s.execute(select(Message.id, Message.customer_id).where(Message.status == "NEW").order_by(Message.id)).all())
+        if not rows:
+            return
+        # Group by customer so one customer's replies stay in order while different customers run concurrently.
+        groups: list[list[int]] = []
+        by_customer: dict[int, list[int]] = {}
+        for mid, cid in rows:
+            if cid is None:
+                groups.append([mid])
+            elif cid in by_customer:
+                by_customer[cid].append(mid)
+            else:
+                bucket = [mid]
+                by_customer[cid] = bucket
+                groups.append(bucket)
+
+        wait_hit = threading.Event()
+
+        def run_group(mids: list[int]):
+            for mid in mids:
+                if wait_hit.is_set():
+                    return
+                try:
+                    process(mid, self.ai)
+                except AIWait:
+                    wait_hit.set()
+                    return
+                except Exception:  # noqa: BLE001 - one bad email must not block the rest
+                    logger.exception("Reply %s failed", mid)
+                    give_up(mid)
+
+        if len(groups) > 1 and self.ai is None:
+            with ThreadPoolExecutor(max_workers=min(self.reply_workers, len(groups)), thread_name_prefix="reply") as pool:
+                list(pool.map(run_group, groups))
+        else:
+            for g in groups:
+                run_group(g)
+                if wait_hit.is_set():
+                    break
+        if wait_hit.is_set():
+            self.ai_backoff = time.monotonic() + 20
 
     def work_waiting(self) -> bool:
         """One question to the database, so a quiet agent costs a single round trip and notices a new reply at once."""
@@ -135,14 +172,17 @@ class Worker:
             try:
                 recover(self.mailbox)
                 due = due_invoices()
-                if due and self.poll_seconds:
+                if due and self.poll_seconds and time.monotonic() - self.last_fetch_at > 1.5:
                     self.fetch(force=True)
                     self.process_new()
-                for iid in due:
-                    if self.stop_event.is_set() or not self.has_lease:
-                        return
-                    if send_one(iid, self.mailbox, self.id):
-                        self.mail_failures = 0
+                if due:
+                    sending_cm = self.mailbox.sending() if hasattr(self.mailbox, "sending") else nullcontext()
+                    with sending_cm:
+                        for iid in due:
+                            if self.stop_event.is_set() or not self.has_lease:
+                                return
+                            if send_one(iid, self.mailbox, self.id):
+                                self.mail_failures = 0
             except NotSent as e:
                 logger.warning("Sending will be tried again: %s", e)
                 # Wait longer each time, up to ten minutes. Hammering a mail server gets the account locked.

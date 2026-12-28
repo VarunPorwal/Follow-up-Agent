@@ -2,6 +2,7 @@
 import re
 import smtplib
 import ssl
+from contextlib import contextmanager
 from datetime import date, timedelta
 from email import policy
 from email.message import EmailMessage
@@ -81,6 +82,8 @@ class GmailTransport:
     def __init__(self, email: str | None = None, password: str | None = None):
         cfg = get_settings()
         self.cfg, self.email, self.password = cfg, email or cfg.agent_email, password or cfg.agent_app_password
+        self._in_batch = False
+        self._smtp_conn: smtplib.SMTP | None = None
 
     def _smtp(self) -> smtplib.SMTP:
         c = self.cfg
@@ -94,6 +97,24 @@ class GmailTransport:
         conn.login(self.email, self.password)
         return conn
 
+    def _close_smtp(self):
+        conn, self._smtp_conn = self._smtp_conn, None
+        if conn is not None:
+            try:
+                conn.quit()
+            except (OSError, smtplib.SMTPException):
+                pass
+
+    @contextmanager
+    def sending(self):
+        """Reuse one authenticated SMTP connection across a batch of sends."""
+        self._in_batch = True
+        try:
+            yield
+        finally:
+            self._in_batch = False
+            self._close_smtp()
+
     def _imap(self, folder: str | None = "INBOX") -> BaseMailBox:
         c = self.cfg
         box = (MailBox if c.mail_tls else MailBoxUnencrypted)(c.imap_host, c.imap_port, timeout=20)
@@ -101,10 +122,22 @@ class GmailTransport:
 
     def send(self, raw: str):
         msg = BytesParser(policy=policy.SMTP).parsebytes(raw.encode("latin-1"))
-        try:
-            conn = self._smtp()
-        except (OSError, smtplib.SMTPException) as e:
-            raise NotSent(f"Can't reach the outgoing mail server ({type(e).__name__}).") from e
+        conn = self._smtp_conn if self._in_batch else None
+        if conn is not None:
+            try:
+                code, _ = conn.noop()
+                if code != 250:
+                    raise smtplib.SMTPServerDisconnected("noop rejected")
+            except (OSError, smtplib.SMTPException):
+                self._close_smtp()
+                conn = None
+        if conn is None:
+            try:
+                conn = self._smtp()
+            except (OSError, smtplib.SMTPException) as e:
+                raise NotSent(f"Can't reach the outgoing mail server ({type(e).__name__}).") from e
+            if self._in_batch:
+                self._smtp_conn = conn
         try:
             conn.send_message(msg)
         except smtplib.SMTPRecipientsRefused as e:
@@ -119,12 +152,15 @@ class GmailTransport:
         except smtplib.SMTPSenderRefused as e:
             raise NotSent(f"The mail server didn't accept the email (code {e.smtp_code}).") from e
         except (OSError, smtplib.SMTPException) as e:
+            if self._in_batch:
+                self._close_smtp()
             raise Ambiguous(f"The connection broke while sending ({type(e).__name__}).") from e
         finally:
-            try:
-                conn.quit()
-            except (OSError, smtplib.SMTPException):
-                pass
+            if not self._in_batch:
+                try:
+                    conn.quit()
+                except (OSError, smtplib.SMTPException):
+                    pass
 
     def cursor(self) -> str:
         """Start from now: mail already in the inbox is never read or sent to the AI."""

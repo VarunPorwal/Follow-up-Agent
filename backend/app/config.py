@@ -36,7 +36,7 @@ class Settings(BaseSettings):
     imap_host: str = "imap.gmail.com"
     imap_port: int = 993
     mail_tls: bool = True  # only ever False for the local GreenMail test server
-    inbox_poll_seconds: float = 5
+    inbox_poll_seconds: float = 3
 
     day_seconds: float = 20
     sim_start: date = date(2026, 12, 22)
