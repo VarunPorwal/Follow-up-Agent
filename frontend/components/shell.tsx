@@ -5,7 +5,7 @@ import { Suspense, useCallback, useEffect, useState } from "react";
 import { Command } from "cmdk";
 import { Dialog, DropdownMenu } from "radix-ui";
 import { motion, MotionConfig } from "motion/react";
-import { CalendarPlus, ChartColumn, Check, ChevronRight, CircleAlert, Ellipsis, Gauge, History, LayoutDashboard, Mail, MailCheck, MailX, MessageSquareReply, Pause, Play, ReceiptText, RotateCcw, Search, Send } from "lucide-react";
+import { CalendarPlus, ChartColumn, Check, ChevronRight, CircleAlert, Ellipsis, Gauge, History, LayoutDashboard, Mail, MailCheck, MailX, MessageSquareReply, MessagesSquare, Pause, Play, ReceiptText, RotateCcw, Search, Send } from "lucide-react";
 import { api, StateContext, useData, useSimNow } from "@/lib/data";
 import type { AppState, InvoiceRow } from "@/lib/types";
 import { EASE } from "./motion";
@@ -61,7 +61,7 @@ function Workspace({ children }: { children: React.ReactNode }) {
 }
 
 const SIDE = "relative flex min-h-8.5 items-center gap-2.5 rounded-md px-2.5 font-medium text-mute transition-colors hover:bg-paper hover:text-ink";
-const PAGES = [["/", "Dashboard", "Home", LayoutDashboard], ["/invoices", "All invoices", "Invoices", ReceiptText], ["/activity", "Activity", "Activity", History]] as const;
+const PAGES = [["/", "Dashboard", "Home", LayoutDashboard], ["/conversations", "Conversations", "Chats", MessagesSquare], ["/invoices", "All invoices", "Invoices", ReceiptText], ["/activity", "Activity", "Activity", History]] as const;
 const Mark = () => <span className="balance grid size-7 shrink-0 place-items-center rounded-[7px] text-white"><MailCheck size={16} strokeWidth={2.2} /></span>;
 const Count = ({ n, className }: { n?: number; className?: string }) => (n ? <span className={cn("min-w-5 rounded-full bg-[#c4560a] px-1.5 text-center text-xs leading-5 font-semibold text-white", className)}>{n}</span> : null);
 
@@ -91,10 +91,10 @@ function Header() {
         <Link href="/" aria-label="Follow-Up, home" className="flex items-center gap-2.5 font-semibold tracking-tight"><Mark />Follow-Up Agent</Link>
         <div className="ml-auto flex items-center"><Clock state={state} /><Menu state={state} /></div>
       </header>
-      <nav aria-label="Pages" className="fixed inset-x-3 bottom-3 z-30 grid h-16 grid-cols-4 rounded-2xl bg-[#ffffff] shadow-[0_0_0_1px_rgb(30_36_72/.08),0_14px_36px_-6px_rgb(20_24_54/.4)] lg:hidden">
+      <nav aria-label="Pages" className="fixed inset-x-3 bottom-3 z-30 grid h-16 grid-cols-5 rounded-2xl bg-[#ffffff] shadow-[0_0_0_1px_rgb(30_36_72/.08),0_14px_36px_-6px_rgb(20_24_54/.4)] lg:hidden">
         {tab(PAGES[0])}{tab(PAGES[1])}
         <Link href="/" scroll={false} aria-label="Schedule" onClick={(e) => { if (path === "/") e.preventDefault(); showScheduler(); }} className="flex flex-col items-center justify-center text-[11px] font-medium text-mute"><span className="-mt-6 mb-0.5 balance grid size-12 place-items-center rounded-full text-white transition-transform active:scale-90"><CalendarPlus size={21} /></span>Schedule</Link>
-        {tab(PAGES[2])}
+        {tab(PAGES[2])}{tab(PAGES[3])}
       </nav>
     </>
   );
@@ -238,6 +238,7 @@ function Palette() {
                 <Command.Item className={item} onSelect={run(() => go({ start: "1" }))}>Schedule several follow-ups</Command.Item>
                 <Command.Item className={item} onSelect={run(() => openReply())}>Reply as a customer</Command.Item>
                 <Command.Item className={item} onSelect={run(() => router.push("/"))}>Go to the dashboard</Command.Item>
+                <Command.Item className={item} onSelect={run(() => router.push("/conversations"))}>Go to Conversations</Command.Item>
                 <Command.Item className={item} onSelect={run(() => router.push("/invoices"))}>Go to All invoices</Command.Item>
                 <Command.Item className={item} onSelect={run(() => router.push("/activity"))}>Go to Activity</Command.Item>
                 {state?.has_evals && <Command.Item className={item} onSelect={run(() => router.push("/evals"))}>Go to Accuracy</Command.Item>}

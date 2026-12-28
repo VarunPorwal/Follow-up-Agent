@@ -2,11 +2,11 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronDown } from "lucide-react";
-import type { InvoiceDetail } from "@/lib/types";
+import type { CaseDetail, InvoiceDetail } from "@/lib/types";
 import { api, useData } from "@/lib/data";
 import { fullDay, plural, rs, shortDay } from "@/lib/format";
 import { cn } from "@/lib/cn";
-import { AmountForm, CorrectReading, NoteForm } from "./case-actions";
+import { AmountForm, CaseActions, CorrectReading, NoteForm } from "./case-actions";
 import { EmailForm } from "./email-form";
 import { Fold } from "./worklist";
 import { Conversation } from "./conversation";
@@ -33,7 +33,15 @@ export function InvoiceSheet() {
   );
 }
 
-function Story({ d }: { d: InvoiceDetail }) {
+/** The open decision on this invoice, answered where the conversation is. */
+function Decide({ id }: { id: number }) {
+  const { data: c } = useData<CaseDetail>(`cases/${id}`);
+  if (!c) return <p className="mt-4 min-h-24 text-mute">Loading the choices</p>;
+  return <section aria-label="Your decision" className="mt-4 rounded-lg border border-[#f3d3ae] bg-[#fffaf4] p-4"><h3 className="font-semibold">{c.label}</h3><p className="mt-0.5 mb-3 text-mute">{c.text}</p><CaseActions c={c} onDone={() => {}} /></section>;
+}
+
+/** With `pick`, it is part of the Conversations page: decisions open here and other invoices replace it. */
+export function Story({ d, pick }: { d: InvoiceDetail; pick?: (no: string) => void }) {
   const i = d.invoice;
   const { openInvoice, openReply, params } = usePanel();
   const router = useRouter();
@@ -53,8 +61,9 @@ function Story({ d }: { d: InvoiceDetail }) {
       {i.received > 0 && <p className="mt-0.5 text-mute">{rs(i.received)} of {rs(i.amount)} received.</p>}
       {i.closing_note && <p className="mt-1">Closed with the note: “{i.closing_note}”</p>}
       <p className="mt-2 text-mute">Next: <span className="text-ink">{i.next.text}{i.next.at && `, ${shortDay(i.next.at)}`}</span>{d.next_email?.custom && <span className="ml-2 rounded-full bg-awaiting-soft px-2.5 py-0.5 text-[12px] font-medium text-awaiting">Written by a person</span>}</p>
+      {i.case && pick && <Decide key={i.case.id} id={i.case.id} />}
       <div className="mt-4 flex flex-wrap gap-2">
-        {i.case && <button className="btn btn-primary" onClick={() => { location.assign(`/?case=${i.case!.id}`); }}>Decide: {i.case.label}</button>}
+        {i.case && !pick && <button className="btn btn-primary" onClick={() => { location.assign(`/?case=${i.case!.id}`); }}>Decide: {i.case.label}</button>}
         {canSchedule(i) && <button className="btn btn-primary" onClick={() => router.push(`/?plan=${i.invoice_no}`)}>Schedule follow-up</button>}
         {d.next_email && <button className="btn" aria-expanded={form === "email"} onClick={() => setForm(form === "email" ? null : "email")}>Edit next email</button>}
         {d.conversation.some((c) => c.kind === "email") && <button className="btn" onClick={() => openReply(i.invoice_no)}>Reply as {i.contact_name.split(" ")[0]}</button>}
@@ -66,7 +75,7 @@ function Story({ d }: { d: InvoiceDetail }) {
       </div>}
       {form && <div className="rise mt-3 rounded-lg border bg-[#f8f8fb] p-3.5">{form === "email" ? d.next_email && <EmailForm email={d.next_email} busy={busy} submit={send("email", "Email saved.")} /> : form === "paid" ? <AmountForm invoice={i} busy={busy} submit={send("mark-paid", `${i.invoice_no}: payment recorded.`)} /> : <NoteForm busy={busy} label="Save the call" field="What was said?" submit={send("log-call", "Call logged.")} />}</div>}
       {d.siblings.length > 0 && (
-        <Fold label={`${d.siblings.length} more from ${i.customer}`} className="mt-3"><div className="mt-1 flex flex-wrap items-center gap-2">{d.siblings.map((s) => <button key={s.invoice_no} onClick={() => openInvoice(s.invoice_no)} className="flex items-center gap-1.5 rounded-md border bg-card py-1 pr-1 pl-2.5 hover:bg-paper"><span className="font-mono text-[12px]">{s.invoice_no}</span><StatusChip status={s.status} /></button>)}</div></Fold>
+        <Fold label={`${d.siblings.length} more from ${i.customer}`} className="mt-3"><div className="mt-1 flex flex-wrap items-center gap-2">{d.siblings.map((s) => <button key={s.invoice_no} onClick={() => (pick ?? openInvoice)(s.invoice_no)} className="flex items-center gap-1.5 rounded-md border bg-card py-1 pr-1 pl-2.5 hover:bg-paper"><span className="font-mono text-[12px]">{s.invoice_no}</span><StatusChip status={s.status} /></button>)}</div></Fold>
       )}
       {i.track.length > 0 && <Fold label="Timeline" className="mt-1"><div className="mt-1 max-w-md"><Steps invoice={i} /></div></Fold>}
       <div role="tablist" className="mt-6 mb-3 flex gap-5 border-b">

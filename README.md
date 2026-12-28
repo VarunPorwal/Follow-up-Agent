@@ -162,6 +162,7 @@ Built for someone with two minutes. The dashboard shows who has the next move an
 - **Schedule a follow-up** takes an invoice, a day and one button. It starts a new chase or moves the next email of one already running. Later playbook emails keep their spacing from it. Invoices with an open question or a promised date can't be scheduled over.
 - **Next two weeks** charts the emails planned and the payments promised, day by day.
 - **Coming up** lists the next emails and promised dates.
+- **Conversations** lists everyone the agent has emailed, with their status and how many emails and replies there are. Pick one to read the whole exchange and decide, reply or edit the next email in the same place.
 - **All invoices** groups them by who acts next: needs a decision, in progress, not started, finished.
 - **Activity** has one line for everything sent, skipped, read or changed. Open a line for the evidence and the rule.
 - **The sidebar** has every page and control: scheduling, replying as a customer, the clock and its speed, pausing all email and resetting the demo. On a phone these are in the ⋯ menu.
