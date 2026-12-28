@@ -58,20 +58,23 @@ export function StartSheet() {
   const { params, go } = usePanel();
   const v = params.get("start");
   const close = () => go({ start: null });
-  return <Sheet open={!!v} onClose={close} title="Schedule follow-ups"><div className="p-5">{v && <StartPanel only={v} onStarted={close} />}{v && <Reset onDone={close} />}</div></Sheet>;
+  return <Sheet open={!!v} onClose={close} title="Schedule follow-ups"><div className="p-5">{v && <StartPanel only={v} onStarted={close} />}</div></Sheet>;
 }
 
-export function Reset({ onDone }: { onDone?: () => void }) {
-  const state = useAppState();
-  const [sure, setSure] = useState(false);
+/** Asks first, because nothing brings the old demo back. */
+export function ResetSheet() {
+  const { params, go } = usePanel();
   const { done, failed } = useToast();
-  if (!state?.can_reset) return null;
+  const [busy, setBusy] = useState(false);
+  const close = () => go({ reset: null });
+  async function reset() {
+    setBusy(true);
+    try { await api("run/reset", {}); done("Demo reset. Nothing has been sent."); go({ reset: null, case: null, plan: null }); } catch (e) { failed(e); } finally { setBusy(false); }
+  }
   return (
-    <div className="mt-8 border-t pt-4">
-      {sure ? (
-        <div className="space-y-2"><p>This clears every invoice, email, case and log entry in the demo, and loads the 43 invoices again. It can't be undone.</p>
-          <div className="flex gap-2"><button className="btn border-disputed text-disputed" onClick={async () => { try { await api("run/reset", {}); setSure(false); done("Demo reset. Nothing has been sent."); onDone?.(); } catch (e) { failed(e); } }}>Clear and start over</button><button className="btn" onClick={() => setSure(false)}>Keep everything</button></div></div>
-      ) : <button className="link text-[13px]" onClick={() => setSure(true)}>Reset the demo</button>}
-    </div>
+    <Sheet open={!!params.get("reset")} onClose={close} title="Reset the demo">
+      <div className="space-y-4 p-5"><p>This clears every email, reply, decision and log entry, and loads the 43 invoices again. It can’t be undone. Your accuracy results stay.</p>
+        <div className="flex gap-2"><button disabled={busy} className="btn min-h-10 border-disputed text-disputed" onClick={reset}>Clear and start over</button><button className="btn min-h-10" onClick={close}>Keep everything</button></div></div>
+    </Sheet>
   );
 }

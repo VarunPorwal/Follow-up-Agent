@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from .clock import IST, real_now, sim_now
 from .config import get_settings
 from .models import Case, Customer, Event, Invoice, Message, Outbox, Promise, UndoEntry
-from .text import playbook, rs, short_date
+from .text import playbook, render_email, rs, short_date
 
 NOT_STARTED, CHASING, PROMISED, DISPUTED, AWAITING, ON_HOLD, NO_RESPONSE, PAID, CLOSED = (
     "NOT_STARTED", "CHASING", "PROMISED", "DISPUTED", "AWAITING_CONFIRMATION", "ON_HOLD", "NO_RESPONSE", "PAID", "CLOSED")
@@ -139,11 +139,7 @@ def start_chasing(s: Session, inv: Invoice, actor: str = "person", at: datetime 
 
 def schedule(s: Session, inv: Invoice, on: date | None):
     """A person picks the day the next email goes out. The later playbook steps keep their spacing from it."""
-    now = sim_now(s)
-    today = now.astimezone(IST).date()
-    if on and not today <= on <= today + timedelta(days=60):
-        raise RuleError("Choose a day from today to 60 days from now.")
-    at = now if on is None or on == today else datetime.combine(on, time(10), IST)
+    now, at = sim_now(s), send_day(s, on)
     inv = lock_invoice(s, inv.id)
     if inv.status not in (NOT_STARTED, CHASING):
         raise RuleError(f"{inv.invoice_no} is {STATUS_LABEL[inv.status].lower()}, so no follow-up can be scheduled.")
@@ -159,6 +155,68 @@ def schedule(s: Session, inv: Invoice, on: date | None):
         before=inv.status, after=inv.status, rule="A person can move the next email. Later ones keep their spacing")
 
 
+def send_day(s: Session, on: date | None) -> datetime:
+    """The moment a chosen day stands for. Today, or no day at all, means now."""
+    now = sim_now(s)
+    today = now.astimezone(IST).date()
+    if on and not today <= on <= today + timedelta(days=60):
+        raise RuleError("Choose a day from today to 60 days from now.")
+    return now if on is None or on == today else datetime.combine(on, time(10), IST)
+
+
+# ---------------------------------------------------------------- the words of the next email
+
+def usual_email(inv: Invoice, step: int) -> tuple[str, str]:
+    return render_email(step, contact_name=inv.customer.contact_name, invoice_no=inv.invoice_no, amount=inv.balance, due_date=inv.due_date, replied=inv.replied)
+
+
+def next_email(inv: Invoice, rnd: int, step: int) -> dict:
+    """What will be sent for this step: a person's version if there is one, otherwise the playbook's."""
+    d = inv.draft
+    if d and (d["round"], d["step"]) == (rnd, step):
+        return dict(subject=d["subject"], body=d["body"], custom=True)
+    subject, body = usual_email(inv, step)
+    return dict(subject=subject, body=body, custom=False)
+
+
+def preview(inv: Invoice, plan) -> dict:
+    rnd, step, at = plan
+    usual = usual_email(inv, step)
+    return dict(step=playbook()[step]["name"], to=inv.customer.email, usual=dict(subject=usual[0], body=usual[1]), at=at.astimezone(IST).isoformat(), **next_email(inv, rnd, step))
+
+
+def write_email(s: Session, inv: Invoice, rnd: int, step: int, subject: str | None, body: str | None):
+    """Save a person's words for one step. Nothing given, or the playbook's own words, means the playbook's email."""
+    if subject is None and body is None:
+        return
+    subject, body = " ".join((subject or "").split()), (body or "").replace("\r\n", "\n").strip()
+    if not subject or not body:
+        raise RuleError("The email needs a subject and a message.")
+    if len(subject) > 200 or len(body) > 5000:
+        raise RuleError("Keep the subject under 200 characters and the message under 5,000.")
+    had = next_email(inv, rnd, step)
+    inv.draft = None
+    usual = next_email(inv, rnd, step)
+    if (subject, body) != (usual["subject"], usual["body"].strip()):
+        inv.draft = dict(round=rnd, step=step, subject=subject, body=body)
+    if (subject, body) != (had["subject"], had["body"].strip()):
+        name = playbook()[step]["name"]
+        log(s, "email_edited", f"{name} rewritten by a person." if inv.draft else f"{name} set back to the usual wording.", inv=inv, actor="person",
+            before=inv.status, after=inv.status, step=step, round=rnd, subject=subject, body=body, rule="A person can change the words of the next email")
+
+
+def edit_next(s: Session, inv: Invoice, subject: str, body: str, on: date | None = None):
+    """Change the next email of an invoice that is being chased, or hasn't started."""
+    inv = lock_invoice(s, inv.id)
+    if inv.status not in (NOT_STARTED, CHASING) or (inv.status == CHASING and not inv.next_step):
+        raise RuleError(f"{inv.invoice_no} has no email waiting to go out.")
+    if s.scalar(select(Outbox.id).where(Outbox.invoice_id == inv.id, Outbox.status == "SENDING")):
+        raise RuleError("This email is going out right now, so it can't be changed.")
+    write_email(s, inv, inv.round, inv.next_step or 1, subject, body)
+    if on:
+        schedule(s, inv, on)
+
+
 def resume_plan(s: Session, inv: Invoice) -> tuple[int, int, datetime]:
     """Next unsent step, one interval from now. If all were sent, a new round with the final notice only."""
     now = sim_now(s)
@@ -172,11 +230,15 @@ def resume_plan(s: Session, inv: Invoice) -> tuple[int, int, datetime]:
 
 def describe_plan(plan) -> str:
     rnd, step, at = plan
-    return f"{playbook()[step]['name']} goes out {short_date(at)}"
+    return f"{playbook()[step]['name']} goes out {short_date(at.astimezone(IST))}"
 
 
-def resume(s: Session, inv: Invoice, reason: str, **log_fields):
+def resume(s: Session, inv: Invoice, reason: str, *, on: date | None = None, subject: str | None = None, body: str | None = None, **log_fields):
+    """Back to chasing. A person may choose the day and the words of the next email."""
     plan = resume_plan(s, inv)
+    if on:
+        plan = (*plan[:2], send_day(s, on))
+    write_email(s, inv, *plan[:2], subject, body)
     drop_promises(s, inv)
     transition(s, inv, CHASING, actor="person", reason=f"{reason} {describe_plan(plan)}.", type="person_action", **log_fields)
     inv.round, inv.next_step, inv.next_action_at = plan
@@ -487,14 +549,18 @@ def actions_for(s: Session, case: Case, promises: list[Promise] | None = None) -
         return [dict(id="choose_invoice", label="Choose invoice", effect="The reply is read again as an answer to that invoice.", needs="invoice"),
                 dict(id="ignore", label="Ignore", effect="The reply stays in the log. Nothing else changes.")]
     codes = {r["code"] for r in case.reasons}
-    plan = describe_plan(resume_plan(s, inv))
+    steps = resume_plan(s, inv)
+    plan = describe_plan(steps)
+    mail = dict(needs="message", email=preview(inv, steps))  # shown first, so a person can change it
     later = [p for p in (active_promises(s, inv) if promises is None else promises) if p.due_date >= sim_now(s).date()]
-    resume_ = lambda label: dict(id="resume", label=label, effect=f"Chasing resumes. {plan}.")
+    resume_ = lambda label: dict(id="resume", label=label, effect=f"Chasing resumes. {plan}.", **mail)
     close = dict(id="close", label="Close with a note", effect="The invoice is closed. No more emails are sent.", needs="note")
     agree = dict(id="set_promise", label="Agree a date", effect="Chasing waits until that day has passed.", needs="promise")
     received = dict(id="payment_received", label="Payment received", effect="Marks the invoice paid, or keeps chasing any balance.", needs="amount")
     contact = dict(id="update_contact", label="Update contact", needs="contact",
                    effect="Future emails go to the new address." + (f" Chasing resumes. {plan}." if inv.status == ON_HOLD else ""))
+    if inv.status == ON_HOLD:
+        contact["email"] = mail["email"]
     st = inv.status
     if st in FINISHED:
         return [dict(id="handled", label="Mark handled", effect=f"The invoice stays {STATUS_LABEL[st].lower()}.")]
@@ -506,13 +572,14 @@ def actions_for(s: Session, case: Case, promises: list[Promise] | None = None) -
             back = f"Returns to Promised, due {short_date(later[0].due_date)}."
         else:
             back = f"Chasing resumes. {plan}."
-        out = [received, dict(id="not_received", label="Not received", effect=back)]
+        out = [received, dict(id="not_received", label="Not received", effect=back, **({} if disputed or later else mail))]
         return out + ([resume_("Dispute resolved")] if disputed else []) + [close]
     if st == DISPUTED:
         return [resume_("Resolved, resume chasing"), close, agree]
     if st == ON_HOLD:
         if codes & {"delivery", "send_unknown"}:
-            return [dict(id="retry", label="Send it again", effect="Starts a new round from the step that failed, sent right away."), contact, close]
+            again = (inv.round + 1, failed_step(case), sim_now(s))
+            return [dict(id="retry", label="Send it again", effect="Starts a new round from the step that failed, sent right away.", needs="message", email=preview(inv, again)), contact, close]
         if "stop_request" in codes:
             return [contact, resume_("Resume chasing"), close]
         if "promise_missed" in codes:
@@ -521,7 +588,14 @@ def actions_for(s: Session, case: Case, promises: list[Promise] | None = None) -
     if st == NO_RESPONSE:
         return [resume_("Resume chasing"), agree, close]
     low = [agree] if "more_time" in codes else [contact] if "new_contact" in codes else []
+    if st == CHASING and inv.next_step:
+        low.append(dict(id="edit_email", label="Write the next email", needs="message", email=preview(inv, (inv.round, inv.next_step, inv.next_action_at)),
+                        effect="Answer them in your own words, now or on a day you choose."))
     return low + [dict(id="handled", label="Mark handled", effect="Removes this from the list. The playbook carries on.")]
+
+
+def failed_step(case: Case) -> int:
+    return next((r["data"]["step"] for r in reversed(case.reasons) if r["data"].get("step")), None) or case.invoice.next_step or last_step()
 
 
 def suggested_action(case: Case) -> str:
@@ -565,7 +639,7 @@ def _snapshot(s: Session, inv: Invoice) -> dict:
     iso = lambda d: d.astimezone(timezone.utc).isoformat() if d else None  # one time zone, so before and after can be compared
     return dict(status=inv.status, received=inv.received, round=inv.round, next_step=inv.next_step,
                 next_action_at=iso(inv.next_action_at), chase_started_at=iso(inv.chase_started_at),
-                closing_note=inv.closing_note, email=inv.customer.email, case_id=case.id if case else None,
+                closing_note=inv.closing_note, draft=inv.draft, email=inv.customer.email, case_id=case.id if case else None,
                 case_version=case.version if case else None, reasons=case.reasons if case else None,
                 promises={str(p.id): p.status for p in s.scalars(select(Promise).where(Promise.invoice_id == inv.id))})
 
@@ -595,7 +669,7 @@ def undo(s: Session, undo_id: int):
     was = inv.status
     inv.status, inv.received, inv.round, inv.next_step = b["status"], b["received"], b["round"], b["next_step"]
     inv.next_action_at, inv.chase_started_at = parse(b["next_action_at"]), parse(b["chase_started_at"])
-    inv.closing_note, inv.customer.email = b["closing_note"], b["email"]
+    inv.closing_note, inv.draft, inv.customer.email = b["closing_note"], b.get("draft"), b["email"]
     for p in s.scalars(select(Promise).where(Promise.invoice_id == inv.id)):
         p.status = b["promises"].get(str(p.id), "REPLACED")
     current = open_case_for(s, inv)
@@ -616,6 +690,7 @@ def record_payment(s: Session, inv: Invoice, amount: int | None, settle_rest: bo
         raise RuleError(f"Enter an amount between Rs 1 and {rs(inv.balance)}.")
     was_disputed = any(r["code"] == "dispute" for c in [open_case_for(s, inv)] if c for r in c.reasons)
     inv.received += amount
+    inv.draft = None  # it may name the old balance
     rest = inv.balance
     extra = f" {note}" if note else ""
     if rest == 0 or settle_rest:
@@ -648,7 +723,8 @@ def record_payment(s: Session, inv: Invoice, amount: int | None, settle_rest: bo
 
 
 def act(s: Session, case_id: int, action: str, *, version: int, note: str | None = None, amount: int | None = None,
-        settle_rest: bool = False, due: date | None = None, email: str | None = None, contact_name: str | None = None) -> UndoEntry | None:
+        settle_rest: bool = False, due: date | None = None, email: str | None = None, contact_name: str | None = None,
+        subject: str | None = None, body: str | None = None, send_on: date | None = None) -> UndoEntry | None:
     case = s.scalar(select(Case).where(Case.id == case_id))
     if not case:
         raise RuleError("This case no longer exists.")
@@ -668,6 +744,8 @@ def act(s: Session, case_id: int, action: str, *, version: int, note: str | None
         log(s, "person_action", "Unmatched reply ignored.", actor="person", message=msg)
         return None
 
+    words = dict(on=send_on, subject=subject, body=body)
+
     def run():
         if action == "payment_received":
             record_payment(s, inv, amount, settle_rest, note)
@@ -684,10 +762,10 @@ def act(s: Session, case_id: int, action: str, *, version: int, note: str | None
                 transition(s, inv, PROMISED, actor="person", type="person_action", rule="A later promise still stands",
                            reason=f"Payment not received. Waiting for the promise due {short_date(later[0].due_date)}.")
             else:
-                resume(s, inv, "Payment not received, so chasing resumes.")
+                resume(s, inv, "Payment not received, so chasing resumes.", **words)
         elif action == "resume":
             resolve_case(s, case, action, note)
-            resume(s, inv, "Chasing resumed by a person." + (f" {note}" if note else ""))
+            resume(s, inv, "Chasing resumed by a person." + (f" {note}" if note else ""), **words)
         elif action == "close":
             if not note:
                 raise RuleError("Closing an invoice needs a note.")
@@ -717,13 +795,17 @@ def act(s: Session, case_id: int, action: str, *, version: int, note: str | None
             log(s, "contact_changed", f"Contact changed from {old} to {new}.", inv=inv, actor="person", rule="Only a person can change a contact")
             resolve_case(s, case, action, note)
             if inv.status == ON_HOLD:
-                resume(s, inv, "Contact updated, so chasing resumes.")
+                resume(s, inv, "Contact updated, so chasing resumes.", **words)
         elif action == "retry":
-            step = next((r["data"]["step"] for r in reversed(case.reasons) if "step" in r["data"]), inv.next_step or last_step())
+            step, at = failed_step(case), send_day(s, send_on)
+            write_email(s, inv, inv.round + 1, step, subject, body)
             resolve_case(s, case, action, note)
             transition(s, inv, CHASING, actor="person", type="person_action", rule="Only a person can send an email again",
                        reason=f"{playbook()[step]['name']} will be sent again in a new round.")
-            inv.round, inv.next_step, inv.next_action_at = inv.round + 1, step, sim_now(s)
+            inv.round, inv.next_step, inv.next_action_at = inv.round + 1, step, at
+        elif action == "edit_email":
+            edit_next(s, inv, subject or "", body or "", send_on)
+            resolve_case(s, case, action, note)
         elif action == "handled":
             resolve_case(s, case, action, note)
             log(s, "person_action", "Marked as handled." + (f" {note}" if note else ""), inv=inv, actor="person", before=inv.status, after=inv.status)

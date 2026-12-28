@@ -52,6 +52,7 @@ export function Scheduler({ state, invoices }: { state: AppState; invoices: Invo
   }, [invoices, q]);
   if (!now) return null;
   const on = day ?? isoDay(now + DAY);
+  const write = () => picked && go({ invoice: picked.invoice_no, write: "1" });
   const pick = (no: string | null) => { setLooking(false); setQ(""); go({ plan: no }, true); };
   async function save() {
     if (!picked) return;
@@ -83,6 +84,7 @@ export function Scheduler({ state, invoices }: { state: AppState; invoices: Invo
         )}
         <DayPicker now={now} value={on} onChange={setDay} />
         <button onClick={save} disabled={!picked || busy} className="btn btn-primary min-h-11 w-full text-[15px]">{!picked ? "Choose an invoice" : on ? `Schedule for ${shortDay(on)}` : "Send now"}</button>
+        {picked && <button type="button" onClick={write} className="link block w-full text-center">Edit the email first</button>}
         {state.mail_mode === "gmail" && <p className="text-[13px] text-mute">Sends a real email to your test inbox.</p>}
       </div>
       <button onClick={() => go({ start: "1" })} className="min-h-11 w-full border-t px-4 text-left font-medium text-brand hover:underline">Schedule several at once</button>

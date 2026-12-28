@@ -89,6 +89,15 @@ export function useSimClock() {
   }, [state]);
   return useCallback(() => base.current.sim + (performance.now() - base.current.real) * base.current.rate, []);
 }
+/** Stops the clock while someone writes, so nothing goes out mid-sentence. It restarts only if it was running before. */
+export function useHoldClock() {
+  const state = useAppState();
+  const held = useRef(false), running = !!state && !state.paused;
+  const release = useCallback(() => { if (held.current) { held.current = false; api("clock", { paused: false }).then(refresh, () => {}); } }, []);
+  const hold = () => { if (running && !held.current) { held.current = true; api("clock", { paused: true }).then(refresh, () => {}); } };
+  useEffect(() => release, [release]);
+  return { hold, release };
+}
 /** The simulated time as state, refreshed a few times a second. For text, not for animation. */
 export function useSimNow(ms = 250) {
   const read = useSimClock();

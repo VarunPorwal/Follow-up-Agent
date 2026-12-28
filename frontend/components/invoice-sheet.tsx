@@ -7,6 +7,7 @@ import { api, useData } from "@/lib/data";
 import { fullDay, plural, rs, shortDay } from "@/lib/format";
 import { cn } from "@/lib/cn";
 import { AmountForm, CorrectReading, NoteForm } from "./case-actions";
+import { EmailForm } from "./email-form";
 import { Fold } from "./worklist";
 import { Conversation } from "./conversation";
 import { EventList } from "./events";
@@ -26,7 +27,7 @@ export function InvoiceSheet() {
   const { data } = useData<InvoiceDetail>(no ? `invoices/${encodeURIComponent(no)}` : null);
   const i = data?.invoice.invoice_no === no ? data.invoice : undefined;
   return (
-    <Sheet wide open={!!no} onClose={() => go({ invoice: null })} title={i ? `${i.customer}` : shown ?? ""} description={i ? `${i.invoice_no}, sent ${data!.invoice_date} to ${i.contact_name}` : undefined}>
+    <Sheet wide open={!!no} onClose={() => go({ invoice: null, write: null })} title={i ? `${i.customer}` : shown ?? ""} description={i ? `${i.invoice_no}, sent ${data!.invoice_date} to ${i.contact_name}` : undefined}>
       {i && data ? <Story key={i.invoice_no} d={data} /> : <p className="p-6 text-mute">Loading</p>}
     </Sheet>
   );
@@ -34,10 +35,10 @@ export function InvoiceSheet() {
 
 function Story({ d }: { d: InvoiceDetail }) {
   const i = d.invoice;
-  const { openInvoice, openReply } = usePanel();
+  const { openInvoice, openReply, params } = usePanel();
   const router = useRouter();
   const { done, failed } = useToast();
-  const [form, setForm] = useState<"paid" | "call" | null>(null), [busy, setBusy] = useState(false), [more, setMore] = useState(false), [tab, setTab] = useState<"talk" | "log">("talk");
+  const [form, setForm] = useState<"paid" | "call" | "email" | null>(params.get("write") && d.next_email ? "email" : null), [busy, setBusy] = useState(false), [more, setMore] = useState(false), [tab, setTab] = useState<"talk" | "log">("talk");
   const finished = i.status === "PAID" || i.status === "CLOSED";
   const send = (path: string, text: string) => async (body: object) => {
     setBusy(true);
@@ -51,10 +52,11 @@ function Story({ d }: { d: InvoiceDetail }) {
       </div>
       {i.received > 0 && <p className="mt-0.5 text-mute">{rs(i.received)} of {rs(i.amount)} received.</p>}
       {i.closing_note && <p className="mt-1">Closed with the note: “{i.closing_note}”</p>}
-      <p className="mt-2 text-mute">Next: <span className="text-ink">{i.next.text}{i.next.at && `, ${shortDay(i.next.at)}`}</span></p>
+      <p className="mt-2 text-mute">Next: <span className="text-ink">{i.next.text}{i.next.at && `, ${shortDay(i.next.at)}`}</span>{d.next_email?.custom && <span className="ml-2 rounded-full bg-awaiting-soft px-2.5 py-0.5 text-[13px] font-medium text-awaiting">Written by a person</span>}</p>
       <div className="mt-4 flex flex-wrap gap-2">
         {i.case && <button className="btn btn-primary" onClick={() => { location.assign(`/?case=${i.case!.id}`); }}>Decide: {i.case.label}</button>}
         {canSchedule(i) && <button className="btn btn-primary" onClick={() => router.push(`/?plan=${i.invoice_no}`)}>Schedule follow-up</button>}
+        {d.next_email && <button className="btn" aria-expanded={form === "email"} onClick={() => setForm(form === "email" ? null : "email")}>Edit next email</button>}
         {d.conversation.some((c) => c.kind === "email") && <button className="btn" onClick={() => openReply(i.invoice_no)}>Reply as {i.contact_name.split(" ")[0]}</button>}
         <button className="btn" aria-expanded={more} onClick={() => { setMore(!more); setForm(null); }}>More<ChevronDown size={15} className={cn("transition-transform", more && "rotate-180")} /></button>
       </div>
@@ -62,7 +64,7 @@ function Story({ d }: { d: InvoiceDetail }) {
         {!finished && <button className="btn" aria-expanded={form === "paid"} onClick={() => setForm(form === "paid" ? null : "paid")}>Mark as paid</button>}
         <button className="btn" aria-expanded={form === "call"} onClick={() => setForm(form === "call" ? null : "call")}>Log a call</button>
       </div>}
-      {form && <div className="rise mt-3 rounded-lg border bg-[#fbf6ec] p-3.5">{form === "paid" ? <AmountForm invoice={i} busy={busy} submit={send("mark-paid", `${i.invoice_no}: payment recorded.`)} /> : <NoteForm busy={busy} label="Save the call" field="What was said?" submit={send("log-call", "Call logged.")} />}</div>}
+      {form && <div className="rise mt-3 rounded-lg border bg-[#fbf6ec] p-3.5">{form === "email" ? d.next_email && <EmailForm email={d.next_email} busy={busy} submit={send("email", "Email saved.")} /> : form === "paid" ? <AmountForm invoice={i} busy={busy} submit={send("mark-paid", `${i.invoice_no}: payment recorded.`)} /> : <NoteForm busy={busy} label="Save the call" field="What was said?" submit={send("log-call", "Call logged.")} />}</div>}
       {d.siblings.length > 0 && (
         <Fold label={`${d.siblings.length} more from ${i.customer}`} className="mt-3"><div className="mt-1 flex flex-wrap items-center gap-2">{d.siblings.map((s) => <button key={s.invoice_no} onClick={() => openInvoice(s.invoice_no)} className="flex items-center gap-1.5 rounded-md border bg-card py-1 pr-1 pl-2.5 hover:bg-paper"><span className="font-mono text-[13px]">{s.invoice_no}</span><StatusChip status={s.status} /></button>)}</div></Fold>
       )}

@@ -30,7 +30,9 @@ export interface ReplyItem {
 }
 export interface EmailItem { kind: "email"; id: number; at: string | null; step: string; round: number; to: string; subject: string; body: string; status: string }
 export type Item = ReplyItem | EmailItem;
-export interface Action { id: string; label: string; effect: string; needs?: "note" | "amount" | "promise" | "contact" | "invoice" }
+/** The next email as it will be sent, with the playbook's own wording beside it. */
+export interface NextEmail { step: string; to: string; at: string; subject: string; body: string; custom: boolean; usual: { subject: string; body: string } }
+export interface Action { id: string; label: string; effect: string; needs?: "note" | "amount" | "promise" | "contact" | "invoice" | "message"; email?: NextEmail }
 export interface CaseReason {
   code: string; label: string; priority: number; text: string; evidence: string | null; message_id: number | null; at_sim: string; hints: string[]; flags: string[];
   claim: { paid_amount?: number; deduction?: string; promise_date?: string; promise_amount?: number };
@@ -43,5 +45,5 @@ export interface LogEvent {
   id: number; real_time: string; sim_time: string; invoice_no: string | null; customer: string | null; actor: "agent" | "person" | "system"; type: string; before: string | null; after: string | null;
   before_code: Status | null; after_code: Status | null; reason: string; rule: string | null; evidence: string | null; model: string | null; prompt_version: string | null; understood: string | null; details: Record<string, unknown>;
 }
-export interface InvoiceDetail { invoice: InvoiceRow; conversation: Item[]; events: LogEvent[]; siblings: { invoice_no: string; status: Status; status_label: string; balance: number }[]; invoice_date: string }
+export interface InvoiceDetail { invoice: InvoiceRow; conversation: Item[]; events: LogEvent[]; siblings: { invoice_no: string; status: Status; status_label: string; balance: number }[]; invoice_date: string; next_email: NextEmail | null }
 export interface Sample { n: number; customer: string; invoice_nos: string[]; text: string }

@@ -8,7 +8,7 @@ import { EventList } from "@/components/events";
 import { usePanel } from "@/components/shell";
 
 const TYPES: [string, string][] = [["", "Everything"], ["email_sent", "Emails sent"], ["email_skipped", "Emails not sent, and why"], ["reply_received,reply_acted", "Replies"], ["promise_missed,playbook_finished", "Handed to a person by time"],
-  ["person_action,reading_corrected,contact_changed,undone,call_logged,lesson_saved,lesson_changed", "What people did"], ["email_failed,email_unknown,email_refused", "Delivery problems"], ["clock_changed,sending_paused,sending_resumed", "Clock and sending"]];
+  ["person_action,email_edited,reading_corrected,contact_changed,undone,call_logged,lesson_saved,lesson_changed", "What people did"], ["email_failed,email_unknown,email_refused", "Delivery problems"], ["clock_changed,sending_paused,sending_resumed", "Clock and sending"]];
 
 export default function Activity() {
   const [type, setType] = useState(""), [actor, setActor] = useState(""), [customer, setCustomer] = useState(""), [no, setNo] = useState(""), [filters, setFilters] = useState(false);

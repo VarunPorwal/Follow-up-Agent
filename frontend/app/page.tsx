@@ -4,7 +4,7 @@ import type { AppState, CaseRow, InvoiceRow } from "@/lib/types";
 import { useData } from "@/lib/data";
 import { plural } from "@/lib/format";
 import { typing } from "@/components/actions";
-import { BalanceCard, MoneySplit, QuickActions } from "@/components/overview";
+import { Ahead, Numbers, PageHead } from "@/components/overview";
 import { Reveal } from "@/components/motion";
 import { Scheduler, Upcoming } from "@/components/scheduler";
 import { AllClear, FirstRun, grouped, Worklist } from "@/components/worklist";
@@ -36,14 +36,11 @@ export default function Dashboard() {
   const fresh = state.counts.NOT_STARTED === invoices.length;
   return (
     <div className="pt-6 lg:pt-8">
-      <h1 className="mb-4 text-[22px] font-semibold tracking-tight sm:text-[26px]">{fresh ? "Start with your overdue invoices" : cases.length ? `${plural(cases.length, "invoice")} ${cases.length === 1 ? "needs" : "need"} your decision` : "You’re up to date"}</h1>
-      <div className="grid items-start gap-4 sm:gap-5 xl:grid-cols-[minmax(0,1fr)_19rem] min-[1400px]:grid-cols-[minmax(0,1fr)_21rem]">
-        <div className="min-w-0 space-y-4 sm:space-y-5">
-          <Reveal><BalanceCard state={state} invoices={invoices} waiting={cases.length} /></Reveal>
-          <Reveal i={1} className="relative z-[1]"><QuickActions state={state} /></Reveal>
-          <Reveal i={2} className="relative z-[2]">{cases.length ? <Worklist cases={cases} openId={openId} open={open} /> : fresh ? <FirstRun state={state} /> : <AllClear state={state} />}</Reveal>
-        </div>
-        <aside className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 max-xl:items-start sm:gap-5 max-xl:md:grid-cols-2"><Reveal i={1}><Scheduler state={state} invoices={invoices} /></Reveal><Reveal i={2}><MoneySplit invoices={invoices} /></Reveal><Reveal i={3}><Upcoming invoices={invoices} /></Reveal></aside>
+      <PageHead state={state} title={fresh ? "Start with your overdue invoices" : cases.length ? `${plural(cases.length, "invoice")} ${cases.length === 1 ? "needs" : "need"} your decision` : "You’re up to date"} />
+      <Numbers state={state} invoices={invoices} />
+      <div className="mt-4 grid items-start gap-4 sm:mt-5 sm:gap-5 xl:grid-cols-[minmax(0,1fr)_19rem] min-[1400px]:grid-cols-[minmax(0,1fr)_21rem]">
+        <Reveal i={2} className="min-w-0"><div id="queue" className="scroll-mt-20">{cases.length ? <Worklist cases={cases} openId={openId} open={open} /> : fresh ? <FirstRun state={state} /> : <AllClear state={state} />}</div></Reveal>
+        <aside className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 max-xl:items-start sm:gap-5 max-xl:md:grid-cols-2"><Reveal i={2}><Scheduler state={state} invoices={invoices} /></Reveal>{!fresh && <Reveal i={3}><Ahead invoices={invoices} /></Reveal>}<Reveal i={4}><Upcoming invoices={invoices} /></Reveal></aside>
       </div>
     </div>
   );

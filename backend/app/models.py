@@ -38,6 +38,7 @@ class Invoice(Base):
     chase_started_at: Mapped[datetime | None]
     replied: Mapped[bool] = mapped_column(Boolean, default=False)  # a real reply, not an automatic one
     closing_note: Mapped[str | None] = mapped_column(Text)
+    draft: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True))  # the next email in a person's words: round, step, subject, body
     customer: Mapped[Customer] = relationship(back_populates="invoices", lazy="joined", innerjoin=True)
 
     @property

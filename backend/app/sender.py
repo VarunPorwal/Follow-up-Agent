@@ -8,10 +8,10 @@ from sqlalchemy import select
 from .clock import sim_now, system, real_now
 from .config import get_settings
 from .db import tx
-from .engine import CHASING, ON_HOLD, add_case, allowed_address, customers_with_unread, gap_before, last_step, lock_invoice, log, transition
+from .engine import CHASING, ON_HOLD, add_case, allowed_address, customers_with_unread, gap_before, last_step, lock_invoice, log, next_email, transition
 from .mail.transport import Ambiguous, NotSent, Refused, build_email
 from .models import Invoice, Outbox, WorkerLease
-from .text import playbook, render_email
+from .text import playbook
 
 ALPHABET = string.ascii_lowercase + string.digits
 
@@ -53,8 +53,8 @@ def claim(invoice_id: int, worker: str) -> int | None:
             add_case(s, inv, "delivery", text, step=inv.next_step)
             transition(s, inv, ON_HOLD, actor="agent", type="email_refused", reason=text, rule="Only the test inbox can be emailed", skip_reason="the address is not allowed")
             return None
-        subject, body = render_email(inv.next_step, contact_name=inv.customer.contact_name, invoice_no=inv.invoice_no, amount=inv.balance,
-                                     due_date=inv.due_date, replied=inv.replied)
+        words = next_email(inv, inv.round, inv.next_step)
+        subject, body = words["subject"], words["body"]
         if not row:
             token = new_token()
             row = Outbox(invoice_id=inv.id, round=inv.round, step=inv.next_step, token=token, message_id=f"<fu.{token}@{cfg.agent_email.partition('@')[2]}>")
@@ -78,9 +78,12 @@ def record_sent(outbox_id: int, found_after_crash: bool = False):
         reason = f"{step['name']} sent to {inv.customer.contact_name}."
         if found_after_crash:
             reason += " The agent restarted while sending. It found this email in the Sent folder, so it did not send it again."
+        custom = bool(inv.draft) and (inv.draft["round"], inv.draft["step"]) == (row.round, row.step)
+        if custom:
+            inv.draft = None  # used once
         variant = row.step == 2 and "Thank you for your earlier reply" in row.body
         log(s, "email_sent", reason, inv=inv, before=inv.status, after=inv.status, step=row.step, round=row.round, subject=row.subject,
-            rule="Step 2 uses different words once the customer has replied" if variant else f"Playbook step {row.step}, day {step['day']}")
+            rule="The words were written by a person" if custom else "Step 2 uses different words once the customer has replied" if variant else f"Playbook step {row.step}, day {step['day']}")
         if inv.next_step == row.step and inv.round == row.round:
             following = row.step + 1 if row.step < last_step() else None
             days = gap_before(following) if following else gap_before(last_step())

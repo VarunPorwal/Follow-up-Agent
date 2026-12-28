@@ -5,7 +5,7 @@ import { Suspense, useCallback, useEffect, useState } from "react";
 import { Command } from "cmdk";
 import { Dialog, DropdownMenu } from "radix-ui";
 import { motion, MotionConfig } from "motion/react";
-import { CalendarPlus, Check, ChevronRight, CircleAlert, Ellipsis, History, LayoutDashboard, MailCheck, MailX, Pause, Play, ReceiptText, Search, Send } from "lucide-react";
+import { CalendarPlus, ChartColumn, Check, ChevronRight, CircleAlert, Ellipsis, Gauge, History, LayoutDashboard, Mail, MailCheck, MailX, MessageSquareReply, Pause, Play, ReceiptText, RotateCcw, Search, Send } from "lucide-react";
 import { api, StateContext, useData, useSimNow } from "@/lib/data";
 import type { AppState, InvoiceRow } from "@/lib/types";
 import { EASE } from "./motion";
@@ -16,7 +16,7 @@ import { ToastProvider, typing, useToast } from "./actions";
 import { StatusChip } from "./status";
 import { InvoiceSheet } from "./invoice-sheet";
 import { ReplySheet } from "./reply-sheet";
-import { StartSheet } from "./start-panel";
+import { ResetSheet, StartSheet } from "./start-panel";
 
 const SPEEDS: [number, string][] = [[10, "1 day = 10 s"], [20, "1 day = 20 s"], [60, "1 day = 1 min"], [300, "1 day = 5 min"], [86400, "Real time"]];
 
@@ -29,7 +29,7 @@ export function usePanel() {
     const url = p.size ? `${path}?${p}` : path;
     if (replace) router.replace(url, { scroll: false }); else router.push(url, { scroll: false });
   }, [router, path, params]);
-  return { params, go, openInvoice: (no: string) => go({ invoice: no, reply: null }), openReply: (no?: string) => go({ reply: no ?? "1", invoice: null }) };
+  return { params, go, openInvoice: (no: string) => go({ invoice: no, reply: null, write: null }), openReply: (no?: string) => go({ reply: no ?? "1", invoice: null }) };
 }
 
 export function Shell({ children }: { children: React.ReactNode }) {
@@ -46,19 +46,21 @@ function Workspace({ children }: { children: React.ReactNode }) {
       <ToastProvider>
         <a href="#main" className="btn fixed top-2 left-2 z-[70] -translate-y-16 focus:translate-y-0">Skip to content</a>
         <Header />
-        <div className="lg:pl-52">
+        <div className="lg:pl-60">
           <Notices state={state} unreachable={!!error} />
-          <main id="main" className="mx-auto max-w-[1200px] px-4 pb-32 sm:px-6 min-[1400px]:px-8"><motion.div key={path} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, ease: EASE }}>{children}</motion.div></main>
+          <main id="main" className="mx-auto max-w-[1280px] px-4 pb-32 sm:px-6 min-[1400px]:px-8"><motion.div key={path} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, ease: EASE }}>{children}</motion.div></main>
         </div>
         <InvoiceSheet />
         <ReplySheet />
         <StartSheet />
+        <ResetSheet />
         <Palette />
       </ToastProvider>
     </StateContext.Provider>
   );
 }
 
+const SIDE = "relative flex min-h-9.5 items-center gap-2.5 rounded-xl px-3 font-medium text-mute transition-colors hover:bg-paper hover:text-ink";
 const PAGES = [["/", "Dashboard", "Home", LayoutDashboard], ["/invoices", "All invoices", "Invoices", ReceiptText], ["/activity", "Activity", "Activity", History]] as const;
 const Mark = () => <span className="balance grid size-8 shrink-0 place-items-center rounded-[10px] text-white"><MailCheck size={18} strokeWidth={2.2} /></span>;
 const Count = ({ n, className }: { n?: number; className?: string }) => (n ? <span className={cn("min-w-5 rounded-full bg-[#c4560a] px-1.5 text-center text-xs leading-5 font-semibold text-white", className)}>{n}</span> : null);
@@ -71,15 +73,18 @@ function Header() {
   const tab = ([href, label, short, Icon]: (typeof PAGES)[number]) => <Link key={href} href={href} aria-label={label} aria-current={active(href)} className="relative flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-mute aria-[current]:text-brand"><Icon size={21} />{short}{href === "/" && <Count n={state?.attention} className="absolute top-1.5 left-1/2 ml-1.5 min-w-4 px-1 text-[10px] leading-4" />}</Link>;
   return (
     <>
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-52 flex-col bg-[#fffdf9] px-3 py-5 shadow-[1px_0_0_var(--color-line),14px_0_34px_-22px_rgb(72_56_28/.3)] lg:flex">
-        <Link href="/" className="flex items-center gap-2.5 px-1.5 text-[15px] font-semibold tracking-tight"><Mark />Follow-Up Agent</Link>
-        <button onClick={() => dispatchEvent(new Event("open-palette"))} className="mt-5 flex min-h-10 items-center gap-2.5 rounded-xl bg-paper px-3 text-mute hover:text-ink"><Search size={16} />Search<kbd className="ml-auto font-mono text-[11px]">⌘K</kbd></button>
-        <nav aria-label="Pages" className="mt-4 space-y-1">
-          {PAGES.map(([href, label, , Icon]) => <Link key={href} href={href} aria-current={active(href)} className="group/nav relative flex min-h-10 items-center gap-2.5 rounded-xl px-3 font-medium text-mute transition-colors hover:text-ink aria-[current]:text-brand-deep">{active(href) && <motion.i aria-hidden layoutId="nav" transition={{ type: "spring", stiffness: 420, damping: 34 }} className="absolute inset-0 rounded-xl bg-chasing-soft shadow-[inset_0_1px_0_#fff,0_2px_5px_-2px_rgb(24_44_125/.3)]" />}<Icon size={18} className="relative transition-transform group-hover/nav:scale-110" /><span className="relative mr-auto">{label}</span>{href === "/" && <Count n={state?.attention} className="relative" />}</Link>)}
-        </nav>
-        <div className="mt-auto border-t pt-3">
-          {state && <p className="flex items-center gap-2 px-2.5 pb-1 text-[13px] text-mute"><i aria-hidden className={cn("size-2 rounded-full", state.worker_alive && !state.sending_paused ? "bg-[#12a870]" : "bg-[#f5820b]")} />{!state.worker_alive ? "Agent not running" : state.sending_paused ? "Sending paused" : "Agent running"}</p>}
-          <div className="flex items-center justify-between"><Clock state={state} /><Menu state={state} side="top" /></div>
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col bg-[#fffdf9] shadow-[1px_0_0_var(--color-line),14px_0_34px_-22px_rgb(72_56_28/.3)] lg:flex">
+        <div className="px-3.5 pt-5"><Link href="/" className="flex items-center gap-2.5 px-1.5 text-[15px] font-semibold tracking-tight"><Mark />Follow-Up Agent</Link>
+          <button onClick={() => dispatchEvent(new Event("open-palette"))} className="mt-4 flex min-h-10 w-full items-center gap-2.5 rounded-xl bg-paper px-3 text-mute hover:text-ink"><Search size={16} />Search<kbd className="ml-auto font-mono text-[11px]">⌘K</kbd></button></div>
+        <div className="min-h-0 flex-1 overflow-y-auto px-3.5 pb-4">
+          <nav aria-label="Pages" className="mt-3 space-y-0.5">
+            {[...PAGES, ...(state?.has_evals ? [["/evals", "Accuracy", "Accuracy", ChartColumn] as const] : [])].map(([href, label, , Icon]) => <Link key={href} href={href} aria-current={active(href)} className={cn(SIDE, "group/nav aria-[current]:text-brand-deep")}>{active(href) && <motion.i aria-hidden layoutId="nav" transition={{ type: "spring", stiffness: 420, damping: 34 }} className="absolute inset-0 rounded-xl bg-chasing-soft shadow-[inset_0_1px_0_#fff,0_2px_5px_-2px_rgb(24_44_125/.3)]" />}<Icon size={18} className="relative" /><span className="relative mr-auto">{label}</span>{href === "/" && <Count n={state?.attention} className="relative" />}</Link>)}
+          </nav>
+          <Tools state={state} />
+        </div>
+        <div className="flex items-center justify-between border-t px-3.5 py-3">
+          {state && <p className="flex items-center gap-2 px-1.5 text-[13px] text-mute"><i aria-hidden className={cn("size-2 rounded-full", state.worker_alive && !state.sending_paused ? "bg-[#12a870]" : "bg-[#f5820b]")} />{!state.worker_alive ? "Not running" : state.sending_paused ? "Sending paused" : "Running"}</p>}
+          <Clock state={state} />
         </div>
       </aside>
       <header className="sticky top-0 z-30 flex h-14 items-center bg-paper/90 px-4 backdrop-blur-md lg:hidden">
@@ -91,6 +96,35 @@ function Header() {
         <Link href="/" scroll={false} aria-label="Schedule" onClick={(e) => { if (path === "/") e.preventDefault(); showScheduler(); }} className="flex flex-col items-center justify-center text-[11px] font-medium text-mute"><span className="-mt-6 mb-0.5 balance grid size-12 place-items-center rounded-full text-white transition-transform active:scale-90"><CalendarPlus size={21} /></span>Schedule</Link>
         {tab(PAGES[2])}
       </nav>
+    </>
+  );
+}
+
+/** Everything the agent can be told to do, one click away. */
+function Tools({ state }: { state?: AppState }) {
+  const { go, openReply } = usePanel();
+  const path = usePathname(), router = useRouter();
+  const { done, failed } = useToast();
+  if (!state) return null;
+  const post = (to: string, body: object, text: string) => async () => { try { await api(to, body); done(text); } catch (e) { failed(e); } };
+  const head = "mt-5 mb-1 px-3 text-[13px] text-mute";
+  const tool = (label: string, Icon: typeof Send, run: () => void, end?: React.ReactNode) => <button onClick={run} className={cn(SIDE, "w-full text-left")}><Icon size={18} /><span className="mr-auto">{label}</span>{end}</button>;
+  return (
+    <>
+      <h2 className={head}>Follow-ups</h2>
+      <div className="space-y-0.5">
+        {tool("Schedule one", CalendarPlus, () => { showScheduler(); if (path !== "/") router.push("/", { scroll: false }); })}
+        {tool("Schedule several", Send, () => go({ start: "1" }))}
+        {state.can_simulate && tool("Reply as a customer", MessageSquareReply, () => openReply())}
+      </div>
+      <h2 className={head}>Controls</h2>
+      <div className="space-y-0.5">
+        {tool(state.paused ? "Start the clock" : "Pause the clock", state.paused ? Play : Pause, post("clock", { paused: !state.paused }, state.paused ? "Clock running." : "Clock paused."))}
+        <label className={cn(SIDE, "cursor-pointer")}><Gauge size={18} /><span className="sr-only">Clock speed</span>
+          <select value={state.day_seconds} onChange={(e) => void post("clock", { day_seconds: +e.target.value }, "Speed changed.")()} className="-ml-1 min-w-0 flex-1 bg-transparent py-1 font-medium outline-none">{(SPEEDS.some(([s]) => s === state.day_seconds) ? SPEEDS : [[state.day_seconds, `1 day = ${state.day_seconds} s`] as [number, string], ...SPEEDS]).map(([s, l]) => <option key={s} value={s}>{l}</option>)}</select></label>
+        {tool(state.sending_paused ? "Turn sending on" : "Pause all sending", state.sending_paused ? Mail : MailX, post("sending", { paused: !state.sending_paused }, state.sending_paused ? "Sending is on again." : "All sending paused."))}
+        {state.can_reset && tool("Reset the demo", RotateCcw, () => go({ reset: "1" }))}
+      </div>
     </>
   );
 }
@@ -132,7 +166,8 @@ function Menu({ state, side = "bottom" }: { state?: AppState; side?: "top" | "bo
             </M.SubContent></M.Portal>
           </M.Sub>
           {state && <M.Item className={item} onSelect={post("sending", { paused: !state.sending_paused }, state.sending_paused ? "Sending is on again." : "All sending paused.")}>{state.sending_paused ? "Turn sending on" : "Pause all sending"}</M.Item>}
-          {state?.has_evals && <M.Item className={item} onSelect={() => router.push("/evals")}>How well it reads</M.Item>}
+          {state?.has_evals && <M.Item className={item} onSelect={() => router.push("/evals")}>Accuracy</M.Item>}
+          {state?.can_reset && <M.Item className={item} onSelect={() => go({ reset: "1" })}>Reset the demo</M.Item>}
         </M.Content>
       </M.Portal>
     </M.Root>
@@ -158,7 +193,7 @@ function Notices({ state, unreachable }: { state?: AppState; unreachable: boolea
     <div role="status" className="border-b bg-card">
       {list.map((n) => (
         <div key={n.text} className={cn("px-4 sm:px-6", n.bad ? "bg-disputed-soft text-disputed" : "bg-hold-soft text-hold")}>
-          <p className="mx-auto flex max-w-[1200px] flex-wrap items-center gap-2.5 py-2 font-medium">{n.bad ? <CircleAlert size={16} /> : <MailX size={16} />}{n.text}{n.action}</p>
+          <p className="mx-auto flex max-w-[1280px] flex-wrap items-center gap-2.5 py-2 font-medium">{n.bad ? <CircleAlert size={16} /> : <MailX size={16} />}{n.text}{n.action}</p>
         </div>
       ))}
     </div>
@@ -205,6 +240,8 @@ function Palette() {
                 <Command.Item className={item} onSelect={run(() => router.push("/"))}>Go to the dashboard</Command.Item>
                 <Command.Item className={item} onSelect={run(() => router.push("/invoices"))}>Go to All invoices</Command.Item>
                 <Command.Item className={item} onSelect={run(() => router.push("/activity"))}>Go to Activity</Command.Item>
+                {state?.has_evals && <Command.Item className={item} onSelect={run(() => router.push("/evals"))}>Go to Accuracy</Command.Item>}
+                {state?.can_reset && <Command.Item className={item} onSelect={run(() => go({ reset: "1" }))}>Reset the demo</Command.Item>}
               </Command.Group>
               <Command.Group heading="Invoices" className={group}>
                 {invoices?.map((i) => (

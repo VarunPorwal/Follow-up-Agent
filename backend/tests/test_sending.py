@@ -59,7 +59,7 @@ def test_crash_after_sending_finds_the_email(w, monkeypatch):
 
 def test_crash_before_saving_sends_once(w, monkeypatch):
     begin(w)
-    monkeypatch.setattr(sender, "render_email", lambda *a, **k: (_ for _ in ()).throw(Crash()))
+    monkeypatch.setattr(sender, "next_email", lambda *a, **k: (_ for _ in ()).throw(Crash()))
     with pytest.raises(Crash):
         w.tick()
     monkeypatch.undo()

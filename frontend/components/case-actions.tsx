@@ -6,10 +6,11 @@ import { api, ApiError, refresh, useAppState, useData, useSimClock } from "@/lib
 import { cn } from "@/lib/cn";
 import { isoDay, rs } from "@/lib/format";
 import { typing, useToast } from "./actions";
+import { EmailForm } from "./email-form";
 
 const DONE: Record<string, string> = {
   payment_received: "Payment recorded.", not_received: "Marked as not received.", resume: "Chasing resumes.", close: "Invoice closed.", set_promise: "Date agreed. Chasing waits.",
-  update_contact: "Contact updated.", retry: "Sending it again.", handled: "Marked as handled.", ignore: "Reply ignored.", choose_invoice: "Linked. The agent is reading it now.",
+  update_contact: "Contact updated.", retry: "Sending it again.", handled: "Marked as handled.", edit_email: "Email saved.", ignore: "Reply ignored.", choose_invoice: "Linked. The agent is reading it now.",
 };
 
 /** Carries out one answer on a case. */
@@ -75,6 +76,7 @@ export function CaseActions({ c, onDone, extra, first = null }: { c: CaseDetail;
 
 function Form({ a, c, busy, submit }: { a: Action; c: CaseDetail; busy: boolean; submit: (extra: object) => void }) {
   switch (a.needs) {
+    case "message": return a.email ? <EmailForm key={a.id} email={a.email} verb={a.id === "retry" || a.id === "edit_email" ? undefined : "Resume"} busy={busy} submit={submit} /> : null;
     case "note": return <NoteForm busy={busy} submit={submit} />;
     case "amount": return <AmountForm invoice={c.invoice!} claim={[...c.reasons].reverse().find((r) => r.claim.paid_amount)?.claim} group={[...c.reasons].reverse().some((r) => r.text.includes(" across "))} busy={busy} submit={submit} />;
     case "promise": { const claim = [...c.reasons].reverse().find((r) => r.claim.promise_date && r.code === "follow_up")?.claim; return <PromiseForm invoice={c.invoice!} date={claim?.promise_date} amount={claim?.promise_amount} busy={busy} submit={submit} />; }

@@ -152,6 +152,9 @@ class ActIn(BaseModel):
     email: str | None = Field(None, max_length=320)
     contact_name: str | None = Field(None, max_length=200)
     invoice_no: str | None = None
+    subject: str | None = Field(None, max_length=400)
+    body: str | None = Field(None, max_length=10000)
+    send_on: date | None = None  # None keeps the planned day
 
 
 @r.post("/cases/{case_id}/act")
@@ -170,7 +173,7 @@ def act(case_id: int, body: ActIn):
             log(s, "person_action", f"Unmatched reply linked to {inv.invoice_no}.", inv=inv, actor="person", message=msg)
             return {"undo_id": None}
         u = engine.act(s, case_id, body.action, version=body.version, note=body.note, amount=body.amount, settle_rest=body.settle_rest, due=body.due,
-                       email=body.email, contact_name=body.contact_name)
+                       email=body.email, contact_name=body.contact_name, subject=body.subject, body=body.body, send_on=body.send_on)
         return {"undo_id": u.id if u else None, "label": u.label if u else None}
 
 
@@ -253,6 +256,21 @@ def schedule(body: ScheduleIn):
         undos = [engine.with_undo(s, inv, "Follow-up scheduled", lambda i=inv: engine.schedule(s, i, body.on))
                  for inv in [_invoice(s, no) for no in sorted(set(body.invoice_nos))]]
         return {"scheduled": len(undos), "undo_id": undos[0].id if len(undos) == 1 else None}
+
+
+class EmailIn(BaseModel):
+    subject: str = Field(max_length=400)
+    body: str = Field(max_length=10000)
+    send_on: date | None = None
+
+
+@r.post("/invoices/{no}/email")
+def write_email(no: str, body: EmailIn):
+    """The next email, in a person's own words."""
+    with tx() as s:
+        inv = _invoice(s, no)
+        u = engine.with_undo(s, inv, "Email edited", lambda: engine.edit_next(s, inv, body.subject, body.body, body.send_on))
+        return {"undo_id": u.id, "label": u.label}
 
 
 class PaidIn(BaseModel):

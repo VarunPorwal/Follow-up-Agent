@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from .clock import IST, real_now, sim_now, system
 from .config import get_settings
 from .engine import (CHASING, FINISHED, INTENT_LABEL, NOT_STARTED, PROMISED, STATUS_LABEL, SUBTYPE_LABEL, actions_for,
-                     gap_before, last_step, primary_reason, suggested_action)
+                     gap_before, last_step, preview, primary_reason, suggested_action)
 from .models import Case, Customer, Event, Invoice, Message, Outbox, Promise, Reading, System, WorkerLease
 from .pipeline import hints
 from .text import long_date, playbook, rs, short_date
@@ -181,6 +181,7 @@ def invoice_detail(s: Session, inv: Invoice) -> dict:
     siblings = s.scalars(select(Invoice).where(Invoice.customer_id == inv.customer_id, Invoice.id != inv.id).order_by(Invoice.invoice_no)).all()
     return dict(invoice=summaries(s, [inv])[0], conversation=conversation(s, inv), events=events(s, invoice_no=inv.invoice_no, limit=200),
                 siblings=[dict(invoice_no=x.invoice_no, status=x.status, status_label=STATUS_LABEL[x.status], balance=x.balance) for x in siblings],
-                invoice_date=long_date(inv.invoice_date))
+                invoice_date=long_date(inv.invoice_date),
+                next_email=preview(inv, (inv.round, inv.next_step or 1, inv.next_action_at or sim_now(s))) if inv.status == NOT_STARTED or (inv.status == CHASING and inv.next_step) else None)
 
 

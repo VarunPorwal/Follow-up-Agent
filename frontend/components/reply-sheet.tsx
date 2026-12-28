@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, Loader2 } from "lucide-react";
 import type { EmailItem, InvoiceDetail, InvoiceRow, ReplyItem, Sample } from "@/lib/types";
-import { api, poke, refresh, useAppState, useData } from "@/lib/data";
+import { api, poke, refresh, useHoldClock, useAppState, useData } from "@/lib/data";
 import { cn } from "@/lib/cn";
 import { ReadingTrace } from "./conversation";
 import { StatusChip } from "./status";
@@ -32,12 +32,7 @@ function Inbox({ chosen, pick }: { chosen: string; pick: (no: string) => void })
   const { failed } = useToast();
   const box = useRef<HTMLTextAreaElement>(null);
 
-  // Time stops while you type, so nothing becomes due mid-sentence. It only restarts if it was running before.
-  const paused = useRef(false);
-  const running = !!state && !state.paused;
-  const resume = () => { if (paused.current) { paused.current = false; api("clock", { paused: false }).then(refresh, () => {}); } };
-  const pause = () => { if (running && !paused.current) { paused.current = true; api("clock", { paused: true }).then(refresh, () => {}); } };
-  useEffect(() => resume, []);
+  const { hold: pause, release: resume } = useHoldClock();  // nothing becomes due mid-sentence
   useEffect(() => { setText(""); setTogether(null); setSentAfter(null); }, [chosen]);
 
   if (!data || !state) return <p className="p-5 text-mute">Loading</p>;
@@ -69,7 +64,7 @@ function Inbox({ chosen, pick }: { chosen: string; pick: (no: string) => void })
             <form onSubmit={send}>
               <label className="mb-1 block text-[13px] font-medium" htmlFor="reply">Your reply{together && <span className="font-normal text-mute"> about {together.join(", ")}</span>}</label>
               <textarea ref={box} id="reply" rows={4} value={text} onFocus={pause} onChange={(e) => { pause(); setText(e.target.value); }} className="field w-full leading-relaxed" />
-              <div className="mt-2 flex items-center gap-3"><button disabled={!text.trim() || sending} className="btn btn-primary">{sending ? "Sending" : "Send reply"}</button>{paused.current && state.paused && <span className="text-[13px] text-mute">The clock waits until you send.</span>}</div>
+              <div className="mt-2 flex items-center gap-3"><button disabled={!text.trim() || sending} className="btn btn-primary">{sending ? "Sending" : "Send reply"}</button>{!!text && state.paused && <span className="text-[13px] text-mute">The clock waits until you send.</span>}</div>
             </form>
           ) : <p className="rounded-lg border p-4">Reply from the real inbox, <b className="font-medium">{state.customer_inbox}</b>. Every customer&rsquo;s email arrives there. To reply from this page instead, add CUSTOMER_APP_PASSWORD to the settings.</p>}
           {sentAfter !== null && <Progress m={arrived} invoice={inv} problem={!state.worker_alive ? "The agent isn’t running, so it hasn’t picked this up yet." : state.ai_error} />}
