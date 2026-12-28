@@ -1,9 +1,9 @@
 "use client";
 import { useState } from "react";
-import { CalendarClock, CalendarPlus, CircleSlash, MessageSquareReply, Send, Sparkles } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
-import type { AppState, InvoiceRow, LogEvent } from "@/lib/types";
-import { useData, useSimNow } from "@/lib/data";
+import { CalendarPlus, MessageSquareReply, Send } from "lucide-react";
+import { motion } from "motion/react";
+import type { AppState, InvoiceRow } from "@/lib/types";
+import { useSimNow } from "@/lib/data";
 import { cn } from "@/lib/cn";
 import { isoDay, longDay, plural, rs, shortDay } from "@/lib/format";
 import { EASE, Reveal, Rolling } from "./motion";
@@ -56,26 +56,6 @@ function Ageing({ invoices }: { invoices: InvoiceRow[] }) {
           <span className="flex w-full flex-1 flex-col items-center justify-end border-b"><span className={cn("mb-1 whitespace-nowrap", b.v ? "text-ink" : "text-mute")}>{b.v ? short(b.v) : "0"}</span>{b.v > 0 && <motion.i aria-hidden initial={{ height: 0 }} animate={{ height: Math.max(3, (b.v / top) * 62) }} transition={{ duration: 0.6, delay: k * 0.04, ease: EASE }} className="block w-full max-w-10 rounded-t-[4px] transition-opacity" style={{ background: ["#ffc46b", "#f79a3c", "#ea6c2d", "#d0402f", "#9c2130"][k], opacity: at === null || at === k ? 1 : 0.45 }} />}</span>
           <span className="mt-1 w-full text-center whitespace-nowrap text-mute">{b.name}</span></button></li>
       ))}</ul>
-    </section>
-  );
-}
-
-const DID: Record<string, [typeof Send, string]> = { email_sent: [Send, "text-brand"], reply_received: [MessageSquareReply, "text-awaiting"], reply_acted: [Sparkles, "text-awaiting"], email_skipped: [CircleSlash, "text-mute"], promise_missed: [CalendarClock, "text-hold"], playbook_finished: [CalendarClock, "text-hold"] };
-
-/** The agent at work: the last few things it did, as they happen. */
-export function Live({ state }: { state: AppState }) {
-  const { data } = useData<LogEvent[]>(`events?type=${Object.keys(DID).join(",")}&limit=3`);
-  const { openInvoice } = usePanel();
-  const on = state.worker_alive && !state.sending_paused && !state.paused;
-  return (
-    <section aria-labelledby="live-h" className="card overflow-hidden">
-      <h2 id="live-h" className="flex items-center gap-2.5 px-4 pt-3.5 pb-1 font-semibold"><span aria-hidden className="relative grid size-2.5 place-items-center">{on && <i className="absolute size-2.5 animate-ping rounded-full bg-[#12a870]/60 motion-reduce:hidden" />}<i className={cn("size-2 rounded-full", on ? "bg-[#12a870]" : "bg-[#f5820b]")} /></span>{!state.worker_alive ? "Agent isn’t running" : state.sending_paused ? "Sending is paused" : state.paused ? "Agent waiting, clock paused" : "Agent at work"}</h2>
-      {!data?.length ? <p className="px-4 pt-1 pb-4 text-mute">{data ? "What the agent does appears here." : "Loading"}</p> : (
-        <ul className="pb-1.5"><AnimatePresence initial={false}>{data.map((e) => { const [Icon, tone] = DID[e.type] ?? [Send, "text-mute"]; return (
-          <motion.li key={e.id} layout initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} transition={{ duration: 0.35, ease: EASE }} className="overflow-hidden">
-            <button onClick={() => e.invoice_no && openInvoice(e.invoice_no)} className="grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-baseline gap-x-2.5 px-4 py-2 text-left hover:bg-paper"><Icon size={15} className={cn("translate-y-0.5 self-start", tone)} /><span className="min-w-0"><span className="block truncate font-medium">{e.customer ?? "Inbox"}</span><span className="line-clamp-2 text-[12px] leading-snug text-mute">{e.reason}</span></span><time className="text-[12px] text-mute">{shortDay(e.sim_time)}</time></button>
-          </motion.li>); })}</AnimatePresence></ul>
-      )}
     </section>
   );
 }

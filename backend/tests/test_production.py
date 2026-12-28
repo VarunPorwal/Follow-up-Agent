@@ -342,3 +342,12 @@ def test_a_hosted_backend_visits_itself_until_the_chosen_day(monkeypatch):
     monkeypatch.setattr(get_settings(), "keep_awake_until", date(2020, 1, 1))
     awake.stay_awake(stop, every=0.01)
     assert len(seen) == 2
+
+
+def test_the_offline_reader_does_not_take_a_year_for_money():
+    import app.ai.fake as fake
+
+    src = [("We will pay on 5 January 2027.", []), ("Will pay by Jan 5, 2027", []), ("Paying on 05/01/2027", []),
+           ("We will pay Rs 50,000 on 5 January 2027.", [50000]), ("Paying 2000 on Monday", [2000])]
+    for text, expected in src:
+        assert fake.sums(text) == expected, text

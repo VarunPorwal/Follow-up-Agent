@@ -50,6 +50,18 @@
   /* Flat, with one hairline. Only things that float get a real shadow. */
   .card { background: #fff; border-radius: var(--radius-lg); box-shadow: 0 0 0 1px rgb(30 36 72 / .08), 0 1px 2px rgb(30 36 72 / .035); }
   .balance { background: var(--color-brand); }
+  /* The agent: a dark console with a dot grid. A soft light follows the pointer. */
+  .agent { background: radial-gradient(rgb(255 255 255 / .09) 1px, transparent 1.4px) 0 0 / 18px 18px, #141a3c; box-shadow: inset 0 1px 0 rgb(255 255 255 / .08), 0 18px 40px -26px rgb(20 26 60 / .8); }
+  .agent::before { content: ""; position: absolute; inset: 0; opacity: 0; transition: opacity .3s; background: radial-gradient(260px circle at var(--x, 0) var(--y, 0), rgb(110 135 255 / .2), transparent); }
+  .agent:hover::before { opacity: 1; }
+  .agent-pill { background: #141a3c; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .12), 0 12px 28px -8px rgb(20 26 60 / .6); }
+  .orb { padding: 2px; background: linear-gradient(#1b2249, #1b2249) content-box, conic-gradient(from 0deg, transparent 20%, var(--tint)); }
+  .orb-on { animation: turn 5s linear infinite; }
+  .orb-busy { animation-duration: .9s; }
+  .beam { animation: beam .6s cubic-bezier(.4, 0, .2, 1) both; }
+  @keyframes turn { to { transform: rotate(1turn); } }
+  @keyframes beam { from { left: -10px; opacity: 0; } 30%, 80% { opacity: 1; } to { left: calc(100% - 30px); opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .orb, .beam { animation: none; } .beam { display: none; } }
   /* The sidebar is dark: the same names, with values that read on navy. */
   .side { background: #141a3c; color: #fff; --color-ink: #fff; --color-mute: #b3bad8; --color-paper: rgb(255 255 255 / .08); --color-line: rgb(255 255 255 / .12); --color-brand-deep: #fff; --color-chasing-soft: #3352e8; --color-hold: #ffbd73; }
   .side .balance { background: #4a68ff; }

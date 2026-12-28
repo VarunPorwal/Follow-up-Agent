@@ -4,9 +4,9 @@ import { animate, motion, useReducedMotion } from "motion/react";
 
 export const EASE = [0.2, 0.7, 0.2, 1] as const;
 
-/** Sections arrive one after another, top to bottom. */
+/** Sections arrive one after another, and those further down as they are scrolled to. */
 export function Reveal({ i = 0, className, children }: { i?: number; className?: string; children: ReactNode }) {
-  return <motion.div initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, delay: i * 0.07, ease: EASE }} className={className}>{children}</motion.div>;
+  return <motion.div initial={{ opacity: 0, y: 26 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, amount: "some" }} transition={{ duration: 0.55, delay: i * 0.07, ease: EASE }} className={className}>{children}</motion.div>;
 }
 
 /** A number that rolls to its new value. Screen readers get the final one straight away. */

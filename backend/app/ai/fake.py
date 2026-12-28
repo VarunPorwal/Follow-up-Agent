@@ -3,7 +3,7 @@ import re
 import time
 
 from .client import AIResult
-from .facts import amounts, resolve_date
+from .facts import _MON, amounts, resolve_date
 from .schema import InstalmentOut, ReadingOut
 
 _DATE = re.compile(
@@ -23,6 +23,11 @@ _RULES = [
 ]
 
 
+def sums(reply: str) -> list[int]:
+    """Numbers that look like money. Invoice numbers, references and years are left out."""
+    return sorted(a for a in amounts(re.sub(rf"INV-\d+|UTR\S*\s*\S+|(?:(?:{_MON})\.?(?:\s+\d{{1,2}}(?:st|nd|rd|th)?)?,?|\d[/.-]\d{{1,2}}[/.-])\s*20\d\d\b|\b20\d\d-\d\d?-\d\d?\b", "", reply, flags=re.I)) if a >= 1000)
+
+
 class FakeReader:
     def read(self, prompt: str, *, reply: str, received, about: list[str], open_numbers: list[str], **_) -> AIResult:
         t = time.monotonic()
@@ -38,7 +43,7 @@ class FakeReader:
         phrases = [p for p in phrases if (d := resolve_date(p, received)) and d >= received]
         inst, paid = [], None
         rest = bool(re.search(r"\b(?:rest|balance|remaining)\b", low))
-        money = sorted(a for a in amounts(re.sub(r"INV-\d+|UTR\S*\s*\S+", "", reply)) if a >= 1000)
+        money = sums(reply)
         if intent == "PAID":
             paid = money[0] if money else None
             future = [p for p in phrases if re.search(r"(?:balance|remaining).*" + re.escape(p), reply, re.I)] if rest else []

@@ -80,7 +80,7 @@ Open <http://localhost:3000>. `uv run python -m app.doctor` checks the settings,
 | Command | What it does |
 |---|---|
 | `make demo-reply N=8` | Sends sample reply 8 as the customer. That invoice must have been emailed first |
-| `make test` | 139 tests, no keys needed |
+| `make test` | 140 tests, no keys needed |
 | `make eval` | Measures the AI and writes `backend/evals/report.md`. About 170 Gemini calls |
 | `make crash` | Kills the backend without warning, then starts it again |
 | `make reset` | Deletes everything and reloads the 43 invoices |
@@ -156,7 +156,7 @@ stateDiagram-v2
 
 Built for someone with two minutes. The dashboard shows who has the next move and how much money that covers, then how late the unpaid money is and the decisions waiting for a person, with what the agent does next beside them.
 
-- **The agent at work** shows the last things it sent, read and decided, as they happen.
+- **The agent console** plays each email and reply through the steps Send, Listen, Read, Check and Act, from the real log. Nothing moves unless the agent did something. It counts down to the next email, and follows along as a small pill when you scroll.
 - **Decisions** are grouped by kind, with tabs to see one kind at a time, so all the payments can be checked against one bank statement. Each row has the customer's own words and the two likeliest answers. Open a row for the full message, every option and why the agent asked. Messages that need care, such as a stop request, have no one-click answer. Most actions can be undone for 10 seconds.
 - **The next email can be rewritten.** Sending an invoice back to chasing, answering a request and sending a failed email again all show the exact email first. A person can change the words and the day, or send it as it is. **Edit next email** on any invoice does the same. The new words are used once, the change is logged, and the playbook carries on after it.
 - **Schedule a follow-up** takes an invoice, a day and one button. It starts a new chase or moves the next email of one already running. Later playbook emails keep their spacing from it. Invoices with an open question or a promised date can't be scheduled over.
