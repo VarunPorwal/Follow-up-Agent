@@ -43,7 +43,7 @@ export default function Conversations() {
           </div>
           <ul className="min-h-0 flex-1 divide-y overflow-y-auto">{list.map((i) => { const sent = i.track.filter((t) => t.kind === "sent").length, replies = i.track.filter((t) => t.kind === "reply").length, last = past(i).at(-1), on = i.invoice_no === no; return (
             <motion.li key={i.invoice_no} layout="position" transition={{ duration: 0.3, ease: EASE }}>
-              <button onClick={() => pick(i.invoice_no)} aria-current={on || undefined} className={cn("relative grid w-full grid-cols-[auto_minmax(0,1fr)] gap-x-3 px-3.5 py-3 text-left transition-colors", on ? "lg:bg-chasing-soft" : "hover:bg-paper")}>
+              <button onClick={() => pick(i.invoice_no)} aria-current={on || undefined} className={cn("relative grid w-full grid-cols-[auto_minmax(0,1fr)] gap-x-3 px-3.5 py-3 text-left transition-colors", on ? "lg:bg-wash" : "hover:bg-paper")}>
                 {on && <motion.i aria-hidden layoutId="talk" className="absolute inset-y-0 left-0 w-[3px] bg-solid max-lg:hidden" />}
                 <Avatar name={i.customer} />
                 <span className="min-w-0">

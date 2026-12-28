@@ -4,8 +4,6 @@ An agent that chases overdue invoices by email. It sends each reminder, reads th
 
 **AI reads, code decides, people approve.** Gemini turns a reply into a filled-in form. Ordinary code checks the form and applies the rules. Only a person can mark an invoice paid or closed.
 
-![The workspace](docs/workspace.png)
-
 | | |
 |---|---|
 | **Run it** | [Run it](#run-it) · [Five-minute demo](#five-minute-demo) · [Hosting](#hosting) |

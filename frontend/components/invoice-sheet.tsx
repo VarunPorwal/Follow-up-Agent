@@ -79,7 +79,7 @@ export function Story({ d, pick }: { d: InvoiceDetail; pick?: (no: string) => vo
       )}
       {i.track.length > 0 && <Fold label="Timeline" className="mt-1"><div className="mt-1 max-w-md"><Steps invoice={i} /></div></Fold>}
       <div role="tablist" className="mt-6 mb-3 flex gap-5 border-b">
-        {([["talk", "Conversation"], ["log", "Activity"]] as const).map(([v, l]) => <button key={v} role="tab" aria-selected={tab === v} onClick={() => setTab(v)} className={cn("-mb-px border-b-[3px] border-transparent pb-2 font-medium text-mute", tab === v && "border-brand text-ink")}>{l}</button>)}
+        {([["talk", "Conversation"], ["log", "Activity"]] as const).map(([v, l]) => <button key={v} role="tab" aria-selected={tab === v} onClick={() => setTab(v)} className={cn("-mb-px border-b-[3px] border-transparent pb-2 font-medium text-mute", tab === v && "border-ink text-ink")}>{l}</button>)}
       </div>
       {tab === "talk" ? <><Conversation chat items={d.conversation} footer={(m) => !finished && m.mail_kind === "reply" && m.status === "PROCESSED" && <div className="mt-2.5"><CorrectReading invoice={i} messageId={m.id} onDone={() => {}} /></div>} />
         {d.next_email && i.status === "CHASING" && (

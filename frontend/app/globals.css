@@ -5,11 +5,11 @@
   --font-mono: "Geist Mono Variable", ui-monospace, monospace;
 
   /* Each colour has one job. Blue: the agent and actions. Green: money in. Orange: waiting on you. Purple: check it. Red: disputes. */
-  --color-paper: #f6f6f8;
+  --color-paper: #fafafb;
   --color-card: #ffffff;
-  --color-ink: #12152a;
-  --color-mute: #5b6072;
-  --color-line: #e8e9ef;
+  --color-ink: #1c1d1f;
+  --color-mute: #5c6069;
+  --color-line: #ebecef;
   --color-brand: #2b48d8;
   --color-brand-deep: #1e339f;
   --color-marker: #fff0c2;
@@ -27,12 +27,12 @@
 
   /* Fills that carry white text, and quiet surfaces. */
   --color-agent: #3a5af0;
-  --color-solid: #2b48d8;        --color-solid-deep: #2139b8;  --color-on-solid: #ffffff;
-  --color-raised: #ffffff;       --color-wash: #f8f8fb;
-  --color-edge: #dfe1ea;         --color-edge-deep: #bcc1d3;
-  --color-tint: #f4f6ff;         --color-tint-line: #d5dcfb;
+  --color-solid: #1c1d1f;        --color-solid-deep: #000000;  --color-on-solid: #ffffff;
+  --color-raised: #ffffff;       --color-wash: #f7f8f9;
+  --color-edge: #e0e2e6;         --color-edge-deep: #c3c7ce;
+  --color-tint: #f6f7f9;         --color-tint-line: #e4e6ea;
   --color-warn: #fffaf4;         --color-warn-line: #f3d3ae;
-  --color-idle: #cdd1de;         --color-off: #ecedf2;
+  --color-idle: #d3d6dc;         --color-off: #eeeff1;
   --color-late-4: #d0402f;       --color-late-5: #9c2130;
 
   --radius-md: 7px;
@@ -48,13 +48,13 @@
 
 @layer base {
   * { border-color: var(--color-line); }
-  html { color-scheme: light; --console: #141a3c; --console-node: #1b2249; }
+  html { color-scheme: light; --console: #101112; --console-node: #1c1d20; }
   /* The same names, chosen again for a dark screen: black, white and greys. Only a status has a colour. */
   html[data-theme="dark"] {
-    color-scheme: dark; --console: #0f0f0f; --console-node: #1c1c1c;
-    --color-paper: #000000; --color-card: #0d0d0d; --color-ink: #f5f5f5; --color-mute: #a1a1a1; --color-line: #262626;
+    color-scheme: dark; --console: #0f1011; --console-node: #1b1c1e;
+    --color-paper: #08090a; --color-card: #0f1011; --color-ink: #f7f8f8; --color-mute: #969ba4; --color-line: #212326;
     --color-brand: #ffffff; --color-brand-deep: #ffffff; --color-marker: #4a3f12; --color-alert: #ff7b7b;
-    --color-chasing: #dcdcdc; --color-chasing-soft: #242424;
+    --color-chasing: #dcdcdc; --color-chasing-soft: #232528;
     --color-promised: #5bd39c; --color-promised-soft: #0f2a1e;
     --color-disputed: #ff8d8d; --color-disputed-soft: #331616;
     --color-awaiting: #c4a6f5; --color-awaiting-soft: #261b38;
@@ -63,10 +63,10 @@
     --color-pink: #d4d4d4; --color-pink-soft: #262626;
     --color-teal: #d4d4d4; --color-teal-soft: #262626;
     --color-paid: #5bd39c; --color-paid-soft: #0f2a1e;
-    --color-agent: #e6e6e6;     --color-solid: #ffffff; --color-solid-deep: #dedede; --color-on-solid: #0a0a0a;
-    --color-raised: #2b2b2b; --color-wash: #181818; --color-edge: #333333; --color-edge-deep: #555555;
-    --color-tint: #161616; --color-tint-line: #333333; --color-warn: #15120e; --color-warn-line: #4a3a22;
-    --color-idle: #404040; --color-off: #1f1f1f; --color-late-4: #e25545; --color-late-5: #cf4260;
+    --color-agent: #e6e6e6;     --color-solid: #e6e6e6; --color-solid-deep: #ffffff; --color-on-solid: #08090a;
+    --color-raised: #2a2c30; --color-wash: #161719; --color-edge: #2c2e33; --color-edge-deep: #4a4d54;
+    --color-tint: #151618; --color-tint-line: #2a2c30; --color-warn: #15120e; --color-warn-line: #4a3a22;
+    --color-idle: #3b3e44; --color-off: #1c1d20; --color-late-4: #e25545; --color-late-5: #cf4260;
   }
   body { background: var(--color-paper); color: var(--color-ink); font: 13px/1.5 var(--font-sans); font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
   button, summary, select, [role="button"] { cursor: pointer; }
@@ -79,11 +79,12 @@
 
 @layer components {
   /* Flat, with one hairline. Only things that float get a real shadow. */
-  .card { background: var(--color-card); border-radius: var(--radius-lg); box-shadow: 0 0 0 1px var(--color-line), 0 1px 2px rgb(30 36 72 / .035); }
+  .card { background: var(--color-card); border-radius: var(--radius-lg); box-shadow: 0 0 0 1px var(--color-line), 0 1px 3px -1px rgb(0 22 62 / .1), 0 4px 12px -4px rgb(0 22 62 / .05); }
+  html[data-theme="dark"] .card { box-shadow: 0 0 0 1px var(--color-line), inset 0 1px 0 rgb(255 255 255 / .04); }
   .balance { background: var(--color-solid); }
   /* The agent: a dark console with a dot grid. A soft light follows the pointer. */
-  .agent { --color-ink: #12152a; background: radial-gradient(rgb(255 255 255 / .09) 1px, transparent 1.4px) 0 0 / 18px 18px, var(--console); box-shadow: inset 0 1px 0 rgb(255 255 255 / .08), 0 18px 40px -26px rgb(20 26 60 / .8); }
-  .agent::before { content: ""; position: absolute; inset: 0; opacity: 0; transition: opacity .3s; background: radial-gradient(260px circle at var(--x, 0) var(--y, 0), rgb(110 135 255 / .2), transparent); }
+  .agent { --color-ink: #12152a; background: radial-gradient(rgb(255 255 255 / .09) 1px, transparent 1.4px) 0 0 / 18px 18px, var(--console); box-shadow: inset 0 1px 0 rgb(255 255 255 / .08), 0 18px 40px -28px rgb(0 0 0 / .7); }
+  .agent::before { content: ""; position: absolute; inset: 0; opacity: 0; transition: opacity .3s; background: radial-gradient(260px circle at var(--x, 0) var(--y, 0), rgb(255 255 255 / .07), transparent); }
   .agent:hover::before { opacity: 1; }
   .agent-pill { background: var(--console); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .12), 0 12px 28px -8px rgb(20 26 60 / .6); }
   .orb { padding: 2px; background: linear-gradient(var(--console-node), var(--console-node)) content-box, conic-gradient(from 0deg, transparent 20%, var(--tint)); }
@@ -95,24 +96,23 @@
   @media (prefers-reduced-motion: reduce) { .orb, .beam { animation: none; } .beam { display: none; } }
   /* The sidebar is plain: white, one hairline, and grey for the page you are on. */
   .side { background: var(--color-card); border-right: 1px solid var(--color-line); --color-paper: #f4f5f7; --color-chasing-soft: #eff0f3; --color-brand-deep: var(--color-ink); }
-  html[data-theme="dark"] .side { background: #0a0a0a; --color-paper: #171717; --color-chasing-soft: #212121; }
+  html[data-theme="dark"] .side { background: #08090a; --color-paper: #151618; --color-chasing-soft: #1f2124; }
   html[data-theme="dark"] .agent { box-shadow: inset 0 0 0 1px #2b2b2b; }
-  html[data-theme="dark"] .agent::before { background: radial-gradient(260px circle at var(--x, 0) var(--y, 0), rgb(255 255 255 / .07), transparent); }
   html[data-theme="dark"] .link { text-decoration-color: #6b6b6b; }
   html[data-theme="dark"] .btn-primary { box-shadow: none; }
   .overlay { background: var(--color-card); box-shadow: 0 0 0 1px var(--color-line), 0 4px 10px rgb(20 24 54 / .08), 0 30px 70px -16px rgb(20 24 54 / .42); }
-  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 32px; padding: 0 12px; border-radius: 7px; border: 1px solid var(--color-edge); background: var(--color-card); font-weight: 470; white-space: nowrap; box-shadow: 0 1px 2px rgb(30 36 72 / .06); transition: background .18s, border-color .18s, color .18s, box-shadow .18s, transform .18s var(--ease-out); }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 32px; padding: 0 12px; border-radius: 7px; border: 1px solid var(--color-edge); background: var(--color-card); font-weight: 470; white-space: nowrap; box-shadow: 0 1px 2px rgb(30 36 72 / .06); transition: background .15s, border-color .15s, color .15s, box-shadow .15s, transform .18s var(--ease-out); }
   .btn:hover:not(:disabled) { background: var(--color-wash); border-color: var(--color-edge-deep); }
   .btn:active:not(:disabled) { transform: translateY(0) scale(.975); box-shadow: none; }
   .btn:disabled { opacity: .45; }
-  .btn-primary { background: var(--color-solid); border-color: var(--color-solid); color: var(--color-on-solid); box-shadow: inset 0 1px 0 rgb(255 255 255 / .16), 0 1px 2px rgb(43 72 216 / .3); }
+  .btn-primary { background: var(--color-solid); border-color: var(--color-solid); color: var(--color-on-solid); box-shadow: inset 0 1px 0 rgb(255 255 255 / .16), 0 1.5px 2px rgb(0 0 0 / .22); }
   .btn-primary:disabled { background: var(--color-off); border-color: var(--color-off); color: var(--color-mute); opacity: 1; box-shadow: none; }
   .btn-primary:hover:not(:disabled) { background: var(--color-solid-deep); border-color: var(--color-solid-deep);  }
   .btn-quiet { border-color: transparent; background: transparent; box-shadow: none; color: var(--color-mute); }
   .btn-quiet:hover:not(:disabled) { color: var(--color-ink); }
-  .chip { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 40px; padding: 0 10px; border: 1px solid var(--color-line); border-radius: 7px; background: var(--color-card); font-size: 12px; font-weight: 470; white-space: nowrap; cursor: pointer; transition: background .18s, border-color .18s, box-shadow .18s, transform .18s var(--ease-out); }
-  .chip:hover { border-color: #a9b7f5; }
-  .chip-on { border-color: var(--color-brand); background: var(--color-chasing-soft); color: var(--color-brand-deep); box-shadow: inset 0 0 0 1px var(--color-brand); }
+  .chip { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 40px; padding: 0 10px; border: 1px solid var(--color-line); border-radius: 7px; background: var(--color-card); font-size: 12px; font-weight: 470; white-space: nowrap; cursor: pointer; transition: background .15s, border-color .15s, box-shadow .18s, transform .18s var(--ease-out); }
+  .chip:hover { border-color: var(--color-edge-deep); }
+  .chip-on { border-color: var(--color-ink); background: var(--color-wash); color: var(--color-ink); box-shadow: inset 0 0 0 1px var(--color-ink); }
   .chip:focus-within { outline: 2px solid var(--color-brand); outline-offset: 2px; }
   .field { min-height: 36px; padding: 6px 10px; border: 1px solid var(--color-edge); border-radius: 7px; background: var(--color-card); color: var(--color-ink); box-shadow: inset 0 1px 3px rgb(30 36 72 / .07); }
   .field:focus-visible { outline-offset: 0; }

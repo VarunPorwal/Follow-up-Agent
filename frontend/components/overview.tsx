@@ -27,7 +27,7 @@ export function Numbers({ state, invoices }: { state: AppState; invoices: Invoic
     <Reveal className="grid gap-4 min-[1180px]:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
       <section aria-label="Outstanding" className="card flex flex-col px-5 py-4">
         <p className="text-mute">Outstanding</p>
-        <p className="text-[28px] leading-tight font-semibold tracking-[-.025em] sm:text-[32px]"><Rolling value={state.outstanding} format={rs} /></p>
+        <p className="text-[28px] leading-tight font-medium tracking-[-.035em] sm:text-[34px]"><Rolling value={state.outstanding} format={rs} /></p>
         <div aria-hidden className="mt-4 flex h-2 gap-[2px]">{parts.filter((p) => p.v > 0).map((p) => <motion.i key={p.name} initial={{ flexGrow: 0 }} animate={{ flexGrow: p.v / all }} transition={{ duration: 0.8, ease: EASE }} className="min-w-1.5 basis-0 rounded-[2px]" style={{ background: p.c }} />)}</div>
         <dl className="mt-3 grid grid-cols-2 gap-x-5 gap-y-3 sm:grid-cols-4">{parts.map((p) => (
           <div key={p.name}><dt className="flex items-center gap-1.5 text-[12px] whitespace-nowrap text-mute"><i aria-hidden className="size-2 rounded-[2px]" style={{ background: p.c }} />{p.name}</dt>
@@ -42,7 +42,7 @@ export function Numbers({ state, invoices }: { state: AppState; invoices: Invoic
 const AGES: [string, number, number][] = [["1–15", 0, 15], ["16–30", 16, 30], ["31–45", 31, 45], ["46–60", 46, 60], ["Over 60", 61, 9999]];
 const short = (n: number) => (n >= 1e5 ? `${(n / 1e5).toFixed(1)} L` : n >= 1000 ? `${Math.round(n / 1000)}k` : String(n));
 
-/** How late the unpaid money is. Redder is later. */
+/** How late the unpaid money is. Grey is recent; past a month it warms towards red. */
 function Ageing({ invoices }: { invoices: InvoiceRow[] }) {
   const open = invoices.filter((i) => i.balance > 0 && i.status !== "PAID" && i.status !== "CLOSED");
   const bars = AGES.map(([name, a, b]) => { const list = open.filter((i) => i.days_overdue >= a && i.days_overdue <= b); return { name, n: list.length, v: sum(list) }; });
@@ -53,7 +53,7 @@ function Ageing({ invoices }: { invoices: InvoiceRow[] }) {
       <div className="flex items-baseline justify-between gap-3"><h2 id="age-h" className="text-mute">Days overdue</h2><p aria-live="polite" className="text-[12px] text-mute">{seen ? `${plural(seen.n, "invoice")}, ${rs(seen.v)}` : `${late} on average`}</p></div>
       <ul className="mt-2 grid min-h-28 flex-1 grid-cols-5 gap-2.5" onPointerLeave={() => setAt(null)}>{bars.map((b, k) => (
         <li key={b.name} className="grid"><button type="button" aria-label={`${b.name} days overdue: ${plural(b.n, "invoice")}, ${rs(b.v)}`} onPointerEnter={() => setAt(k)} onFocus={() => setAt(k)} onBlur={() => setAt(null)} onClick={() => setAt(k)} className="flex h-full flex-col text-[12px]">
-          <span className="flex w-full flex-1 flex-col items-center justify-end border-b"><span className={cn("mb-1 whitespace-nowrap", b.v ? "text-ink" : "text-mute")}>{b.v ? short(b.v) : "0"}</span>{b.v > 0 && <motion.i aria-hidden initial={{ height: 0 }} animate={{ height: Math.max(3, (b.v / top) * 62) }} transition={{ duration: 0.6, delay: k * 0.04, ease: EASE }} className="block w-full max-w-10 rounded-t-[4px] transition-opacity" style={{ background: ["#ffc46b", "#f79a3c", "#ea6c2d", "var(--color-late-4)", "var(--color-late-5)"][k], opacity: at === null || at === k ? 1 : 0.45 }} />}</span>
+          <span className="flex w-full flex-1 flex-col items-center justify-end border-b"><span className={cn("mb-1 whitespace-nowrap", b.v ? "text-ink" : "text-mute")}>{b.v ? short(b.v) : "0"}</span>{b.v > 0 && <motion.i aria-hidden initial={{ height: 0 }} animate={{ height: Math.max(3, (b.v / top) * 62) }} transition={{ duration: 0.6, delay: k * 0.04, ease: EASE }} className="block w-full max-w-10 rounded-t-[4px] transition-opacity" style={{ background: ["var(--color-idle)", "var(--color-idle)", "#eda53f", "#e0730a", "var(--color-late-4)"][k], opacity: at === null || at === k ? 1 : 0.45 }} />}</span>
           <span className="mt-1 w-full text-center whitespace-nowrap text-mute">{b.name}</span></button></li>
       ))}</ul>
     </section>

@@ -56,7 +56,7 @@ const SHORT: Record<string, string> = { "Confirm payment": "Payments", "Resolve 
 export const caseTone = (code: string) => LOOK[GROUPS.find(([, codes]) => codes.includes(code))?.[0] ?? "Check this message"][1];
 function GroupHead({ name, n }: { name: string; n: number }) {
   const [Icon, tone] = LOOK[name];
-  return <h2 className={cn("flex items-center gap-2 px-4 py-2 text-[12px] font-semibold min-[1400px]:px-5", tone)}><Icon size={15} strokeWidth={2.2} />{name}<span className="font-normal">{n}</span></h2>;
+  return <h2 className={cn("flex items-center gap-2 px-4 py-2 text-[12px] font-semibold min-[1400px]:px-5 bg-wash")}><span className={cn("grid size-5 place-items-center rounded-[6px]", tone)}><Icon size={12} strokeWidth={2.4} /></span>{name}<span className="font-normal text-mute">{n}</span></h2>;
 }
 
 /** An answered invoice slides out and the rest close up behind it. */
