@@ -18,6 +18,27 @@ Open <http://localhost:3000>, then press **Start chasing 5 invoices** or schedul
 
 As shipped, email is pretend and a simple keyword reader stands in for the AI. Without `make`, run `cp .env.example .env`, then `docker compose up --build`.
 
+### Without Docker
+
+You need [Node.js 22 or later](https://nodejs.org), [uv](https://docs.astral.sh/uv/getting-started/installation/) (it brings Python) and a Postgres database, such as one on Neon. Copy `.env.example` to `.env` and set `DATABASE_URL`. Don't share a database with a hosted copy: both agents would work on the same invoices.
+
+In one terminal, from the `backend` folder:
+
+```bash
+uv sync
+uv run alembic upgrade head
+uv run uvicorn app.api:app --port 8000
+```
+
+In a second one, from the `frontend` folder:
+
+```bash
+npm ci
+npm run dev
+```
+
+Open <http://localhost:3000>. `uv run python -m app.doctor` checks the settings, and `uv run python -m app.seed --reset` reloads the invoices.
+
 ### Use real email and Gemini
 
 1. Make two spare Gmail accounts. One is the agent and the other plays all 20 customers, using addresses such as `you+sharma@gmail.com`.

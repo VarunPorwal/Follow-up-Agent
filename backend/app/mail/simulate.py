@@ -13,7 +13,7 @@ from .transport import FakeTransport, GmailTransport, build_email
 
 @lru_cache
 def samples() -> list[dict]:
-    text = (get_settings().data_dir / "sample_replies.md").read_text()
+    text = (get_settings().data_dir / "sample_replies.md").read_text(encoding="utf-8")
     out = []
     for m in re.finditer(r"^(\d+)\. \*\*(.+?), (INV.+?)\*\*\n\s+> (.+)$", text, re.M):
         out.append(dict(n=int(m[1]), customer=m[2], invoice_nos=re.findall(r"INV-\d+", m[3]), text=m[4].strip()))

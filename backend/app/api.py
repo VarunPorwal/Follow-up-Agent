@@ -126,7 +126,7 @@ def get_evals():
     path = get_settings().evals_dir / "report.json"
     if not path.exists():
         raise HTTPException(404, "No evaluation has been run yet.")
-    return json.loads(path.read_text())
+    return json.loads(path.read_text(encoding="utf-8"))
 
 
 @r.get("/samples")

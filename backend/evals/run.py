@@ -40,7 +40,7 @@ from app.worker import Worker  # noqa: E402
 
 INTENTS = ["PROMISE", "DISPUTE", "PAID", "OTHER", "UNCLEAR"]
 WORKERS = int(os.environ.get("EVAL_WORKERS", "8"))
-load = lambda name: [json.loads(l) for l in (HERE / "data" / f"{name}.jsonl").read_text().splitlines() if l.strip()]
+load = lambda name: [json.loads(l) for l in (HERE / "data" / f"{name}.jsonl").read_text(encoding="utf-8").splitlines() if l.strip()]
 answers = lambda item: item["expected"]
 
 
@@ -60,13 +60,13 @@ class SharedAI:
             self.asked[key] += 1
             path = CACHE / f"{key}-{self.asked[key]}.json"
         if path.exists():
-            saved = json.loads(path.read_text())
+            saved = json.loads(path.read_text(encoding="utf-8"))
             self.calls += 1
             return AIResult(**{**saved, "out": ReadingOut.model_validate(saved["out"]) if saved["out"] else None})
         r = self._ask(*a, **k)
         assert r.model == get_settings().gemini_model, "a different model answered"
         CACHE.mkdir(exist_ok=True)
-        path.write_text(json.dumps({**r.__dict__, "out": r.out.model_dump() if r.out else None}))
+        path.write_text(json.dumps({**r.__dict__, "out": r.out.model_dump() if r.out else None}), encoding="utf-8")
         return r
 
     def _ask(self, *a, **k):
@@ -395,8 +395,8 @@ def main():
                   attacks=attack_rows, escalation=esc_rows, unstable={k: v for k, v in intents.items() if len(set(v)) > 1}, lost=lost, crash=crash, lessons_tested=len(lessons))
     out = get_settings().evals_dir if cfg.ai_mode == "gemini" else HERE / ".fake"
     out.mkdir(exist_ok=True)
-    (out / "report.json").write_text(json.dumps(report, indent=1, ensure_ascii=False))
-    (out / "report.md").write_text(markdown(report))
+    (out / "report.json").write_text(json.dumps(report, indent=1, ensure_ascii=False), encoding="utf-8")
+    (out / "report.md").write_text(markdown(report), encoding="utf-8")
     if ok and pending and cfg.ai_mode == "gemini":
         db.configure(MAIN_URL.replace("postgresql://", "postgresql+psycopg://", 1))
         with db.tx() as s:

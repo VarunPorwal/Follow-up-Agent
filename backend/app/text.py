@@ -33,7 +33,7 @@ def short_date(d: date) -> str:
 
 @lru_cache
 def playbook() -> dict[int, dict]:
-    steps = json.loads((get_settings().data_dir / "playbook.json").read_text())["steps"]
+    steps = json.loads((get_settings().data_dir / "playbook.json").read_text(encoding="utf-8"))["steps"]
     return {s["step"]: s for s in steps}
 
 

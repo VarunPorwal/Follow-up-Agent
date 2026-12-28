@@ -23,7 +23,7 @@ def seed(reset: bool = False) -> bool:
         s.add(System(id=1, anchor_sim=start_of_day(cfg.sim_start), anchor_real=real_now(), day_seconds=cfg.day_seconds, clock_paused=True,
                      mail_cursor=cursor or ("0" if cfg.mail_mode == "fake" else None)))
         customers: dict[str, Customer] = {}
-        with open(cfg.data_dir / "invoices.csv", newline="") as f:
+        with open(cfg.data_dir / "invoices.csv", newline="", encoding="utf-8") as f:
             for row in csv.DictReader(f):
                 name = row["customer"]
                 if name not in customers:

@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=(ROOT / ".env", ".env"), extra="ignore", env_ignore_empty=True)
+    model_config = SettingsConfigDict(env_file=(ROOT / ".env", ".env"), env_file_encoding="utf-8-sig", extra="ignore", env_ignore_empty=True)
 
     database_url: str = "postgresql://followup:followup@localhost:5432/followup"
     data_dir: Path = ROOT / "data"
