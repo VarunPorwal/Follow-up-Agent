@@ -74,7 +74,7 @@ Open <http://localhost:3000>. `uv run python -m app.doctor` checks the settings,
 | Command | What it does |
 |---|---|
 | `make demo-reply N=8` | Sends sample reply 8 as the customer. That invoice must have been emailed first |
-| `make test` | 128 tests, no keys needed |
+| `make test` | 129 tests, no keys needed |
 | `make eval` | Measures the AI and writes `backend/evals/report.md`. About 170 Gemini calls |
 | `make crash` | Kills the backend without warning, then starts it again |
 | `make reset` | Deletes everything and reloads the 43 invoices |

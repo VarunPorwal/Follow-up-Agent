@@ -285,3 +285,32 @@ def test_a_quiet_worker_asks_one_question():
         event.remove(db.engine(), "before_cursor_execute", hit)
         w.release()
     assert len(seen) == 1
+
+
+def test_a_hanging_ai_call_is_asked_again():
+    import threading
+    import time
+
+    from app.ai.client import first_answer
+
+    calls, stuck = [], threading.Event()
+
+    def call(prompt):
+        calls.append(prompt)
+        if len(calls) == 1:
+            stuck.wait(5)
+        return "answer"
+
+    start = time.monotonic()
+    assert first_answer(call, "q", wait=0.1) == "answer"
+    stuck.set()
+    assert len(calls) == 2 and time.monotonic() - start < 1
+
+    def broken(_):
+        calls.append("broken")
+        raise ValueError("refused")
+
+    calls.clear()
+    with pytest.raises(ValueError):
+        first_answer(broken, "q", wait=0.1)
+    assert len(calls) == 1  # an error isn't silence: the usual retry rules decide what happens next

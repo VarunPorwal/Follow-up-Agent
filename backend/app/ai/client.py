@@ -1,7 +1,9 @@
 """One call per reading. The model has no tools, no web access and no way to act."""
 import json
+import queue
 import random
 import re
+import threading
 import time
 from dataclasses import dataclass
 
@@ -48,6 +50,34 @@ def _is_transient(e: Exception) -> bool:
     if isinstance(code, int):
         return code in (408, 429) or code >= 500
     return isinstance(e, (httpx.TransportError, TimeoutError)) or "timeout" in type(e).__name__.lower() or "connection" in type(e).__name__.lower()
+
+
+def first_answer(call, prompt: str, wait: float = 3, most: int = 3):
+    """Gemini sometimes hangs. After a few silent seconds the same question is asked again, and the first answer is used.
+    Asking twice is safe, because a reading changes nothing. An error counts only once nobody is left to answer."""
+    done: queue.Queue = queue.Queue()
+
+    def ask():
+        try:
+            done.put((call(prompt), None))
+        except Exception as e:  # noqa: BLE001 - passed on to the caller below
+            done.put((None, e))
+
+    asked = failed = 0
+    while True:
+        if asked < most:
+            threading.Thread(target=ask, daemon=True).start()
+            asked += 1
+        while True:
+            try:
+                answer, error = done.get(timeout=wait if asked < most else None)
+            except queue.Empty:
+                break  # silent, so ask again
+            if error is None:
+                return answer
+            failed += 1
+            if failed == asked:
+                raise error
 
 
 class Gemini:
@@ -105,7 +135,7 @@ class Gemini:
             t = time.monotonic()
             call = self._call_sdk if self.sdk else self._call_bearer
             try:
-                raw, tin, tout = call(prompt)
+                raw, tin, tout = first_answer(call, prompt)
                 break
             except Exception as e:  # noqa: BLE001 - the SDK raises several unrelated types
                 if _daily_quota_spent(e):
