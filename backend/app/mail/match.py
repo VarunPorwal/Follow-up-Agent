@@ -52,5 +52,5 @@ def match(s: Session, m: ParsedMail) -> Match:
         invoices = sorted({i.id: i for i in [*invoices, *own]}.values(), key=lambda i: i.invoice_no)
 
     base = get_settings().customer_email
-    ok = m.from_email == customer.email or (method == "reply token" and m.from_email == base)
+    ok = m.from_email == customer.email or (method in ("reply token", "email thread") and m.from_email == base)
     return Match(customer, invoices, out, method, ok and not m.forged, foreign)

@@ -50,6 +50,14 @@ def test_base_address_counts_as_known_only_with_a_token(w):
     assert w.status("INV-101") == "PROMISED"
 
 
+def test_base_address_counts_as_known_on_thread_match(w):
+    w.start("INV-103")
+    out = w.outbox("INV-103")[0]
+    w.mail.deliver(build_email(to="agent@example.com", sender="demo@example.com", subject="Re: x", body="The coils were damaged.", message_id="<t@b>", in_reply_to=out.message_id))
+    w.tick()
+    assert w.status("INV-103") == "DISPUTED"
+
+
 def test_text_can_name_another_invoice_of_the_same_customer(w):
     w.start("INV-103", "INV-106", "INV-107")
     w.reply("INV-106", "INV-107 will be paid on 30th December.")
