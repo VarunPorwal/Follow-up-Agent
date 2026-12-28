@@ -23,15 +23,21 @@
   --color-silent: #555a6c;       --color-silent-soft: #eff0f4;
   --color-paid: #0a7350;         --color-paid-soft: #def5ea;
 
-  --radius-md: 10px;
-  --radius-lg: 18px;
+  --radius-md: 7px;
+  --radius-lg: 11px;
+  --radius-xl: 8px;
+  --radius-2xl: 14px;
+
+  /* Few weights, and light ones. Size and space do the work. */
+  --font-weight-medium: 470;
+  --font-weight-semibold: 550;
   --ease-out: cubic-bezier(.2, .7, .2, 1);
 }
 
 @layer base {
   * { border-color: var(--color-line); }
   html { color-scheme: light; }
-  body { background: var(--color-paper); color: var(--color-ink); font: 14px/1.5 var(--font-sans); font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
+  body { background: var(--color-paper); color: var(--color-ink); font: 13px/1.5 var(--font-sans); font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
   button, summary, select, [role="button"] { cursor: pointer; }
   button:disabled { cursor: not-allowed; }
   :focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; border-radius: 4px; }
@@ -41,29 +47,27 @@
 }
 
 @layer components {
-  /* Depth: a hairline edge, then one close and one wide, soft shadow. */
-  .card { background: #fff; border-radius: var(--radius-lg); box-shadow: 0 0 0 1px rgb(30 36 72 / .065), 0 1px 2px rgb(30 36 72 / .04), 0 12px 28px -14px rgb(30 36 72 / .14); transition: box-shadow .3s var(--ease-out); }
-  .card:hover { box-shadow: 0 0 0 1px rgb(30 36 72 / .085), 0 2px 4px rgb(30 36 72 / .05), 0 20px 38px -16px rgb(30 36 72 / .2); }
+  /* Flat, with one hairline. Only things that float get a real shadow. */
+  .card { background: #fff; border-radius: var(--radius-lg); box-shadow: 0 0 0 1px rgb(30 36 72 / .08), 0 1px 2px rgb(30 36 72 / .035); }
   .balance { background: var(--color-brand); }
-  .panel { background: #10142b; border-radius: 20px; color: #fff; box-shadow: inset 0 1px 0 rgb(255 255 255 / .09), 0 22px 40px -26px rgb(16 20 43 / .75); }
   .overlay { background: #ffffff; box-shadow: 0 0 0 1px rgb(30 36 72 / .08), 0 4px 10px rgb(20 24 54 / .08), 0 30px 70px -16px rgb(20 24 54 / .42); }
-  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 34px; padding: 0 13px; border-radius: 11px; border: 1px solid #dfe1ea; background: #ffffff; font-weight: 500; white-space: nowrap; box-shadow: 0 1px 2px rgb(30 36 72 / .06); transition: background .18s, border-color .18s, color .18s, box-shadow .18s, transform .18s var(--ease-out); }
-  .btn:hover:not(:disabled) { background: #f8f8fb; border-color: #bcc1d3; transform: translateY(-1px); box-shadow: 0 6px 12px -5px rgb(30 36 72 / .24); }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 32px; padding: 0 12px; border-radius: 7px; border: 1px solid #dfe1ea; background: #ffffff; font-weight: 470; white-space: nowrap; box-shadow: 0 1px 2px rgb(30 36 72 / .06); transition: background .18s, border-color .18s, color .18s, box-shadow .18s, transform .18s var(--ease-out); }
+  .btn:hover:not(:disabled) { background: #f8f8fb; border-color: #bcc1d3; }
   .btn:active:not(:disabled) { transform: translateY(0) scale(.975); box-shadow: none; }
   .btn:disabled { opacity: .45; }
-  .btn-primary { background: #2b48d8; border-color: #2540c4; color: #fff; box-shadow: inset 0 1px 0 rgb(255 255 255 / .25), 0 5px 12px -5px rgb(43 72 216 / .6); }
+  .btn-primary { background: #2b48d8; border-color: #2540c4; color: #fff; box-shadow: inset 0 1px 0 rgb(255 255 255 / .16), 0 1px 2px rgb(43 72 216 / .3); }
   .btn-primary:disabled { background: #ecedf2; border-color: #ecedf2; color: var(--color-mute); opacity: 1; box-shadow: none; }
-  .btn-primary:hover:not(:disabled) { background: #2139b8; border-color: #1e339f; box-shadow: inset 0 1px 0 rgb(255 255 255 / .25), 0 10px 20px -7px rgb(43 72 216 / .7); }
+  .btn-primary:hover:not(:disabled) { background: #2139b8; border-color: #1e339f;  }
   .btn-quiet { border-color: transparent; background: transparent; box-shadow: none; color: var(--color-mute); }
   .btn-quiet:hover:not(:disabled) { color: var(--color-ink); }
-  .chip { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 40px; padding: 0 10px; border: 1px solid var(--color-line); border-radius: 11px; background: #ffffff; font-size: 13px; font-weight: 500; white-space: nowrap; cursor: pointer; transition: background .18s, border-color .18s, box-shadow .18s, transform .18s var(--ease-out); }
-  .chip:hover { border-color: #a9b7f5; transform: translateY(-1px); box-shadow: 0 6px 12px -6px rgb(30 36 72 / .25); }
+  .chip { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 40px; padding: 0 10px; border: 1px solid var(--color-line); border-radius: 7px; background: #ffffff; font-size: 12px; font-weight: 470; white-space: nowrap; cursor: pointer; transition: background .18s, border-color .18s, box-shadow .18s, transform .18s var(--ease-out); }
+  .chip:hover { border-color: #a9b7f5; }
   .chip-on { border-color: var(--color-brand); background: #ecf0ff; color: var(--color-brand-deep); box-shadow: inset 0 0 0 1px var(--color-brand); }
   .chip:focus-within { outline: 2px solid var(--color-brand); outline-offset: 2px; }
-  .field { min-height: 36px; padding: 6px 10px; border: 1px solid #d5d8e3; border-radius: 11px; background: #ffffff; color: var(--color-ink); box-shadow: inset 0 1px 3px rgb(30 36 72 / .07); }
+  .field { min-height: 36px; padding: 6px 10px; border: 1px solid #d5d8e3; border-radius: 7px; background: #ffffff; color: var(--color-ink); box-shadow: inset 0 1px 3px rgb(30 36 72 / .07); }
   .field:focus-visible { outline-offset: 0; }
   .field[aria-invalid="true"] { border-color: var(--color-disputed); }
-  .link { color: var(--color-brand); font-weight: 500; text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 3px; }
+  .link { color: var(--color-brand); font-weight: 470; text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 3px; }
   .link:hover { text-decoration-color: currentColor; }
   .marked { background: var(--color-marker); padding: 1px 3px; margin: 0 -3px; border-radius: 3px; color: inherit; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 }

@@ -38,7 +38,7 @@ export function ReadingTrace({ m, open }: { m: ReplyItem; open?: boolean }) {
   const passed = r?.checks.filter((c) => c.ok).length ?? 0;
   const person = r?.model === "corrected by a person";
   return (
-    <details open={open} className="group mt-3 rounded-md border bg-paper/60 text-[13px]">
+    <details open={open} className="group mt-3 rounded-md border bg-paper/60 text-[12px]">
       <summary className="flex list-none items-center gap-2 px-3 py-2 [&::-webkit-details-marker]:hidden">
         <span className="font-medium">How the agent read this</span>
         {r && (!r.accepted || passed < r.checks.length) && <span className="font-medium text-disputed">Checks failed</span>}
@@ -75,10 +75,10 @@ function Email({ e }: { e: EmailItem }) {
         <i aria-hidden className="size-[9px] shrink-0 rounded-full bg-ink" />
         <span className="font-medium">{e.step}{e.round > 1 && `, round ${e.round}`}</span>
         {state && <span className="font-medium text-hold">{state}</span>}
-        <time className="ml-auto shrink-0 text-[13px] text-mute">{e.at && dayAndTime(e.at)}</time>
+        <time className="ml-auto shrink-0 text-[12px] text-mute">{e.at && dayAndTime(e.at)}</time>
         <ChevronDown size={15} className="shrink-0 text-mute transition-transform group-open:rotate-180" />
       </summary>
-      <div className="border-t px-3.5 py-3"><p className="mb-2 font-medium">{e.subject}<span className="block text-[13px] font-normal text-mute">To {e.to}</span></p><p className="max-w-[62ch] whitespace-pre-wrap">{e.body}</p></div>
+      <div className="border-t px-3.5 py-3"><p className="mb-2 font-medium">{e.subject}<span className="block text-[12px] font-normal text-mute">To {e.to}</span></p><p className="max-w-[62ch] whitespace-pre-wrap">{e.body}</p></div>
     </details>
   );
 }
@@ -89,11 +89,11 @@ function Reply({ m, children }: { m: ReplyItem; children?: React.ReactNode }) {
       <header className="flex items-center gap-2.5">
         <i aria-hidden className="h-[10px] w-[13px] shrink-0 rounded-[3px] rounded-bl-none border-[1.5px] border-ink bg-marker" />
         <span className="font-medium">{m.mail_kind === "bounce" ? "Delivery failure" : m.mail_kind === "auto" ? "Automatic reply" : "Customer reply"}</span>
-        <time className="ml-auto text-[13px] text-mute">{dayAndTime(m.at)}</time>
+        <time className="ml-auto text-[12px] text-mute">{dayAndTime(m.at)}</time>
       </header>
       <p className="mt-2 max-w-[62ch] leading-relaxed break-words whitespace-pre-wrap"><Marked text={m.clean_text || m.text || "(no text)"} evidence={m.reading?.evidence} /></p>
-      {m.attachments.length > 0 && <p className="mt-2 flex items-center gap-1.5 text-[13px] text-mute"><Paperclip size={13} />Attachment not read: {m.attachments.join(", ")}</p>}
-      {m.status === "NEW" ? <p className="mt-3 text-[13px] font-medium text-brand">Reading this now</p> : <ReadingTrace m={m} />}
+      {m.attachments.length > 0 && <p className="mt-2 flex items-center gap-1.5 text-[12px] text-mute"><Paperclip size={13} />Attachment not read: {m.attachments.join(", ")}</p>}
+      {m.status === "NEW" ? <p className="mt-3 text-[12px] font-medium text-brand">Reading this now</p> : <ReadingTrace m={m} />}
       {children}
     </article>
   );

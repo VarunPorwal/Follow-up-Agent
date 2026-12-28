@@ -18,7 +18,7 @@ export function EventList({ events, onInvoice }: { events: LogEvent[]; onInvoice
     <div className="space-y-9">
       {days.map(([d, list]) => (
         <section key={d}>
-          <h3 className="mb-2 text-lg font-semibold tracking-tight">{longDay(d)}</h3>
+          <h3 className="mb-2 text-[15px] font-semibold tracking-tight">{longDay(d)}</h3>
           <ol className="card divide-y overflow-hidden [&>li]:px-4">
             {list.map((e) => (
               <li key={e.id}><Entry e={e} onInvoice={onInvoice} /></li>
@@ -35,7 +35,7 @@ function Entry({ e, onInvoice }: { e: LogEvent; onInvoice?: (no: string) => void
   return (
     <details className="group">
       <summary className="-mx-4 grid list-none px-4 grid-cols-[3rem_1fr_auto] items-baseline gap-x-3 py-2.5 hover:bg-paper [&::-webkit-details-marker]:hidden">
-        <time className="text-[13px] text-mute" title={`Real time ${clockTime(e.real_time)}`}>{clockTime(e.sim_time)}</time>
+        <time className="text-[12px] text-mute" title={`Real time ${clockTime(e.real_time)}`}>{clockTime(e.sim_time)}</time>
         <span className="min-w-0">{onInvoice && e.customer && <b className="font-medium">{e.customer}. </b>}<span className={cn(e.type === "email_skipped" && "text-mute")}>{e.reason}</span></span>
         <ChevronDown size={15} className="self-center text-mute opacity-40 transition-transform group-hover:opacity-100 group-open:rotate-180" />
       </summary>

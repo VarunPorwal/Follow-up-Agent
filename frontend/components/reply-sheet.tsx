@@ -54,22 +54,22 @@ function Inbox({ chosen, pick }: { chosen: string; pick: (no: string) => void })
   }
   return (
     <div className="space-y-5 p-5">
-      <label className="block"><span className="mb-1 block text-[13px] font-medium">You are</span>
+      <label className="block"><span className="mb-1 block text-[12px] font-medium">You are</span>
         <select value={inv?.invoice_no ?? ""} onChange={(e) => pick(e.target.value)} className="field w-full"><option value="" disabled>Choose a customer</option>{emailed.map((i) => <option key={i.invoice_no} value={i.invoice_no}>{i.contact_name}, {i.customer} ({i.invoice_no})</option>)}</select>
       </label>
       {inv && mail && (
         <>
-          <article className="rounded-lg border bg-paper/70 p-4"><p className="text-[13px] text-mute">From Accounts Receivable</p><p className="mt-0.5 mb-2 font-semibold">{mail.subject}</p><p className="whitespace-pre-wrap">{mail.body}</p></article>
+          <article className="rounded-lg border bg-paper/70 p-4"><p className="text-[12px] text-mute">From Accounts Receivable</p><p className="mt-0.5 mb-2 font-semibold">{mail.subject}</p><p className="whitespace-pre-wrap">{mail.body}</p></article>
           {state.can_simulate ? (
             <form onSubmit={send}>
-              <label className="mb-1 block text-[13px] font-medium" htmlFor="reply">Your reply{together && <span className="font-normal text-mute"> about {together.join(", ")}</span>}</label>
+              <label className="mb-1 block text-[12px] font-medium" htmlFor="reply">Your reply{together && <span className="font-normal text-mute"> about {together.join(", ")}</span>}</label>
               <textarea ref={box} id="reply" rows={4} value={text} onFocus={pause} onChange={(e) => { pause(); setText(e.target.value); }} className="field w-full leading-relaxed" />
-              <div className="mt-2 flex items-center gap-3"><button disabled={!text.trim() || sending} className="btn btn-primary">{sending ? "Sending" : "Send reply"}</button>{!!text && state.paused && <span className="text-[13px] text-mute">The clock waits until you send.</span>}</div>
+              <div className="mt-2 flex items-center gap-3"><button disabled={!text.trim() || sending} className="btn btn-primary">{sending ? "Sending" : "Send reply"}</button>{!!text && state.paused && <span className="text-[12px] text-mute">The clock waits until you send.</span>}</div>
             </form>
           ) : <p className="rounded-lg border p-4">Reply from the real inbox, <b className="font-medium">{state.customer_inbox}</b>. Every customer&rsquo;s email arrives there. To reply from this page instead, add CUSTOMER_APP_PASSWORD to the settings.</p>}
           {sentAfter !== null && <Progress m={arrived} invoice={inv} problem={!state.worker_alive ? "The agent isn’t running, so it hasn’t picked this up yet." : state.ai_error} />}
           {state.can_simulate && (
-            <div className="space-y-3 text-[13px]">
+            <div className="space-y-3 text-[12px]">
               {[["From the brief", mine.filter(usable).map((s) => [s.text, s.invoice_nos] as const)], ["Quick replies", ALWAYS.map((t) => [t, undefined] as const)], ["Try to trick it", ATTACKS.map((t) => [t.replace("{no}", inv.invoice_no), undefined] as const)]].map(([title, list]) => !!(list as unknown[]).length && (
                 <div key={title as string}><h3 className="mb-1.5 font-medium">{title as string}</h3><div className="flex flex-wrap gap-1.5">{(list as (readonly [string, string[] | undefined])[]).map(([t, nos]) => <button key={t} type="button" onClick={() => use(t, nos)} className={cn("rounded-md border bg-card px-2.5 py-1.5 text-left hover:border-brand hover:bg-[#f3f4f9]", text === t && "border-brand bg-[#f3f4f9]")}>{t}</button>)}</div></div>
               ))}
@@ -93,7 +93,7 @@ function Progress({ m, invoice, problem }: { m?: ReplyItem; invoice: InvoiceRow;
   return (
     <section aria-live="polite" className="rise rounded-lg border p-4">
       <ol className="flex flex-wrap gap-x-5 gap-y-1.5">{steps.map(([l, d], k) => <li key={l} className={cn("flex items-center gap-1.5", d ? "font-medium" : "text-mute")}>{d ? <Check size={15} className="text-paid" /> : k === at ? <Loader2 size={15} className="animate-spin" /> : <i className="size-[15px] rounded-full border" />}{l}</li>)}</ol>
-      {problem && m?.status !== "PROCESSED" && <p className="mt-2 text-[13px] text-hold">{problem}</p>}
+      {problem && m?.status !== "PROCESSED" && <p className="mt-2 text-[12px] text-hold">{problem}</p>}
       {m?.status === "PROCESSED" && <div className="mt-3"><p className="flex flex-wrap items-center gap-2">{invoice.invoice_no} is now <StatusChip status={invoice.status} /></p><ReadingTrace m={m} open /></div>}
     </section>
   );

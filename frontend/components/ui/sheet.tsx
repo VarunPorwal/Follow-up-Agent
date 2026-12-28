@@ -12,8 +12,8 @@ export function Sheet({ open, onClose, title, description, children, wide }: { o
         <Dialog.Content aria-describedby={undefined} tabIndex={-1} onOpenAutoFocus={(e) => { e.preventDefault(); (e.currentTarget as HTMLElement).focus(); }} className={cn("fixed inset-y-0 right-0 z-50 flex w-full flex-col overlay border-y-0 border-r-0 outline-none animate-[slide-in_.26s_var(--ease-out)_both]", wide ? "max-w-[760px]" : "max-w-[480px]")}>
           <header className="flex items-start gap-3 border-b px-5 py-3.5">
             <div className="min-w-0 flex-1">
-              <Dialog.Title className="text-base font-semibold tracking-tight">{title}</Dialog.Title>
-              {description && <p className="text-[13px] text-mute">{description}</p>}
+              <Dialog.Title className="text-[14px] font-semibold tracking-tight">{title}</Dialog.Title>
+              {description && <p className="text-[12px] text-mute">{description}</p>}
             </div>
             <Dialog.Close className="btn btn-quiet -mr-2 w-9 px-0" aria-label="Close"><X size={18} /></Dialog.Close>
           </header>

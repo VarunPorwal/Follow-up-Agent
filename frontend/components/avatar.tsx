@@ -5,5 +5,5 @@ const TONES = ["bg-[#e6ebff] text-[#2540c4]", "bg-[#f0e8ff] text-[#6b2cc4]", "bg
 /** The same customer always gets the same colour. */
 export function Avatar({ name, className }: { name: string; className?: string }) {
   const n = [...name].reduce((h, c) => (h * 53 + c.charCodeAt(0)) >>> 0, 7);
-  return <span aria-hidden className={cn("grid size-9 shrink-0 place-items-center rounded-full text-[13px] font-semibold", TONES[n % TONES.length], className)}>{name.split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("")}</span>;
+  return <span aria-hidden className={cn("grid size-8 shrink-0 place-items-center rounded-full text-[11px] font-semibold", TONES[n % TONES.length], className)}>{name.split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("")}</span>;
 }

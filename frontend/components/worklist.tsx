@@ -56,7 +56,7 @@ const SHORT: Record<string, string> = { "Confirm payment": "Payments", "Resolve 
 export const caseTone = (code: string) => LOOK[GROUPS.find(([, codes]) => codes.includes(code))?.[0] ?? "Check this message"][1];
 function GroupHead({ name, n }: { name: string; n: number }) {
   const [Icon, tone] = LOOK[name];
-  return <h2 className="flex items-center gap-2 bg-paper/70 px-4 py-2 text-[13px] font-semibold min-[1400px]:px-5"><Icon size={15} strokeWidth={2.2} className={tone.split(" ")[1]} />{name}<span className="font-normal text-mute">{n}</span></h2>;
+  return <h2 className="flex items-center gap-2 bg-paper/70 px-4 py-2 text-[12px] font-semibold min-[1400px]:px-5"><Icon size={15} strokeWidth={2.2} className={tone.split(" ")[1]} />{name}<span className="font-normal text-mute">{n}</span></h2>;
 }
 
 /** An answered invoice slides out and the rest close up behind it. */
@@ -67,7 +67,7 @@ export function Worklist({ cases, openId, open }: { cases: CaseRow[]; openId: nu
   const [only, setOnly] = useState<string | null>(null);
   const every = grouped(cases), picked = every.some((g) => g.name === only) ? only : null;  // a kind that is finished gives way to all
   const groups = picked ? every.filter((g) => g.name === picked) : every, order = groups.flatMap((g) => g.list);
-  const tab = (name: string | null, label: string, n: number) => <button key={label} aria-pressed={picked === name} onClick={() => { setOnly(name); open(null); }} className={cn("flex min-h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium transition-colors", picked === name ? "bg-ink text-white" : "text-mute hover:bg-paper hover:text-ink")}>{label}<span className={picked === name ? "text-white/70" : ""}>{n}</span></button>;
+  const tab = (name: string | null, label: string, n: number) => <button key={label} aria-pressed={picked === name} onClick={() => { setOnly(name); open(null); }} className={cn("flex min-h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[12px] font-medium transition-colors", picked === name ? "bg-ink text-white" : "text-mute hover:bg-paper hover:text-ink")}>{label}<span className={picked === name ? "text-white/70" : ""}>{n}</span></button>;
   return (
     <section aria-label="Decisions" className="card overflow-hidden">
       {every.length > 1 && <div className="flex flex-wrap gap-1 border-b p-2.5 max-sm:flex-nowrap max-sm:overflow-x-auto">{tab(null, "All", cases.length)}{every.map((g) => tab(g.name, SHORT[g.name], g.list.length))}</div>}
@@ -96,16 +96,16 @@ function Row({ c, open, first, toggle, onDone }: { c: CaseRow; open: boolean; fi
   const choose = (a: Action) => (a.needs ? toggle(a.id) : void run(a));
   return (
     <motion.li onPointerEnter={() => prefetch(`cases/${c.id}`)} exit={LEAVE} transition={{ duration: 0.3, ease: EASE }} className={cn("group/row transition-colors", open ? "bg-[#ffffff]" : "hover:bg-[#f8f8fb]")}>
-      <div className="grid items-center gap-x-3 gap-y-3 px-4 py-3 max-md:grid-cols-[minmax(0,1fr)] min-[1400px]:gap-x-4 min-[1400px]:px-5 md:grid-cols-[minmax(0,1fr)_17.25rem]">
+      <div className="grid items-center gap-x-3 gap-y-3 px-4 py-2.5 max-md:grid-cols-[minmax(0,1fr)] min-[1400px]:gap-x-4 min-[1400px]:px-5 md:grid-cols-[minmax(0,1fr)_17.25rem]">
         <button onClick={() => toggle()} aria-expanded={open} className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 text-left">
           <Avatar name={c.invoice?.customer ?? c.sender ?? "?"} />
           <span className="min-w-0">
-            <span className="flex items-baseline gap-x-2"><b className="truncate font-semibold">{c.invoice?.customer ?? c.sender ?? "Unknown sender"}</b>{c.invoice && <span className="shrink-0 text-[13px] text-mute max-sm:hidden">{c.invoice.invoice_no}</span>}</span>
+            <span className="flex items-baseline gap-x-2"><b className="truncate font-semibold">{c.invoice?.customer ?? c.sender ?? "Unknown sender"}</b>{c.invoice && <span className="shrink-0 text-[12px] text-mute max-sm:hidden">{c.invoice.invoice_no}</span>}</span>
             {!open && <span className="mt-0.5 block truncate text-mute">{!["paid", "dispute"].includes(c.code) && <span className="font-medium text-hold">{c.label}. </span>}{c.quote ? <>&ldquo;{c.quote}&rdquo;</> : c.code === "promise_missed" ? null : c.text}</span>}
           </span>
           <span className="flex items-center gap-1.5 font-semibold">{c.invoice && rs(c.invoice.balance)}<ChevronDown size={16} className={cn("text-mute transition-transform", !open && "-rotate-90")} /></span>
         </button>
-        {!open && <div className="flex gap-1 max-md:gap-2 max-md:[&>*]:flex-1 md:justify-end">{READ_FIRST.includes(c.code) ? <button onClick={() => toggle()} className="btn min-h-9 max-md:min-h-10">Review</button> : c.actions.slice(0, 2).map((a, i) => <button key={a.id} title={a.effect} disabled={busy} onClick={() => choose(a)} className={cn("btn min-h-9 px-2.5 max-md:min-h-10", i === 0 ? "group-hover/row:border-brand group-hover/row:bg-brand group-hover/row:text-white hover:!bg-brand-deep" : "md:order-first md:border-transparent md:bg-transparent md:text-mute md:shadow-none md:hover:text-ink")}>{a.label.split(",")[0]}</button>)}</div>}
+        {!open && <div className="flex gap-1 max-md:gap-2 max-md:[&>*]:flex-1 md:justify-end">{READ_FIRST.includes(c.code) ? <button onClick={() => toggle()} className="btn min-h-7.5 max-md:min-h-10">Review</button> : c.actions.slice(0, 2).map((a, i) => <button key={a.id} title={a.effect} disabled={busy} onClick={() => choose(a)} className={cn("btn min-h-7.5 px-2.5 max-md:min-h-10", i === 0 ? "group-hover/row:border-brand group-hover/row:bg-brand group-hover/row:text-white hover:!bg-brand-deep" : "md:order-first md:border-transparent md:bg-transparent md:text-mute md:shadow-none md:hover:text-ink")}>{a.label.split(",")[0]}</button>)}</div>}
       </div>
       <AnimatePresence initial={false}>{open && <motion.div key="detail" initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.28, ease: EASE }} className="overflow-hidden"><Detail key={first ?? ""} id={c.id} first={first} onDone={onDone} /></motion.div>}</AnimatePresence>
     </motion.li>
@@ -124,10 +124,10 @@ function Detail({ id, first, onDone }: { id: number; first: string | null; onDon
   const others = c.reasons.filter((r) => r.text !== c.text);
   return (
     <div className="rise px-4 pb-5 sm:pl-16 min-[1400px]:pr-5 min-[1400px]:pl-17">
-      {letter && <blockquote className="max-h-72 overflow-y-auto text-[17px] leading-relaxed break-words whitespace-pre-wrap"><Marked text={letter.clean_text || "(no text)"} evidence={letter.reading?.evidence} /></blockquote>}
-      {!letter && <p className="text-[15px]">{c.text}</p>}
-      <p className="mt-1.5 text-[13px] text-mute">{inv ? <>{letter && `${inv.contact_name}, ${shortDay(letter.at)}. `}<button onClick={() => openInvoice(inv.invoice_no)} className="link">{inv.invoice_no}</button>, {plural(inv.days_overdue, "day")} late</> : letter && `${letter.sender}, ${shortDay(letter.at)}`}</p>
-      <h3 className="mt-5 text-base font-semibold">{QUESTION[c.code] ?? "What should happen?"}</h3>
+      {letter && <blockquote className="max-h-72 overflow-y-auto text-[15px] leading-relaxed break-words whitespace-pre-wrap"><Marked text={letter.clean_text || "(no text)"} evidence={letter.reading?.evidence} /></blockquote>}
+      {!letter && <p className="text-[14px]">{c.text}</p>}
+      <p className="mt-1.5 text-[12px] text-mute">{inv ? <>{letter && `${inv.contact_name}, ${shortDay(letter.at)}. `}<button onClick={() => openInvoice(inv.invoice_no)} className="link">{inv.invoice_no}</button>, {plural(inv.days_overdue, "day")} late</> : letter && `${letter.sender}, ${shortDay(letter.at)}`}</p>
+      <h3 className="mt-5 text-[14px] font-semibold">{QUESTION[c.code] ?? "What should happen?"}</h3>
       {hints[0] && <p className="mt-0.5 text-mute">{hints[0]}</p>}
       <div className="mt-3"><CaseActions c={c} first={first} onDone={onDone} extra={inv && letter?.mail_kind === "reply" && inv.status !== "PAID" && inv.status !== "CLOSED" ? <CorrectReading invoice={inv} messageId={letter.id} onDone={onDone} /> : null} /></div>
       <Fold label="Why the agent asked" className="mt-1">
@@ -163,15 +163,15 @@ export function FirstRun({ state }: { state: AppState }) {
     <>
       <div className="card"><div className="px-6 py-6 sm:px-8">
         <p className="text-mute">To {first?.contact_name ?? "Rakesh Sharma"}, {first?.customer ?? "Sharma Traders"}</p>
-        <p className="mt-3 text-[19px] leading-relaxed sm:text-[21px]">This is a friendly reminder that invoice {first?.invoice_no ?? "INV-101"}{first && <> for {rs(first.balance)}</>} is still outstanding. <mark className="marked">Could you please share the expected payment date?</mark></p>
+        <p className="mt-3 text-[16px] leading-relaxed sm:text-[17px]">This is a friendly reminder that invoice {first?.invoice_no ?? "INV-101"}{first && <> for {rs(first.balance)}</>} is still outstanding. <mark className="marked">Could you please share the expected payment date?</mark></p>
       </div></div>
       <div className="mt-6 flex flex-wrap items-center gap-3">
-        <button onClick={start} disabled={busy} className="btn btn-primary min-h-12 px-6 text-base">Start chasing 5 invoices</button>
-        <button onClick={() => go({ start: "1" })} className="btn min-h-12 px-5 text-base">Choose others</button>
+        <button onClick={start} disabled={busy} className="btn btn-primary min-h-12 px-6 text-[14px]">Start chasing 5 invoices</button>
+        <button onClick={() => go({ start: "1" })} className="btn min-h-12 px-5 text-[14px]">Choose others</button>
       </div>
       <p className="mt-3 text-mute">{state.mail_mode === "gmail" ? `Sends 5 real emails, only to ${state.customer_inbox.replace("@", "+…@")}.` : "Test mode. No email leaves this app."}</p>
       <Fold label="How replies are handled" className="mt-4">
-        <dl className="mt-2 grid gap-x-10 gap-y-5 card p-6 sm:grid-cols-2">{ANSWERS.map(([q, a]) => <div key={q}><dt className="text-[17px]"><mark className="marked">{q}</mark></dt><dd className="mt-0.5 text-mute">{a}</dd></div>)}</dl>
+        <dl className="mt-2 grid gap-x-10 gap-y-5 card p-6 sm:grid-cols-2">{ANSWERS.map(([q, a]) => <div key={q}><dt className="text-[15px]"><mark className="marked">{q}</mark></dt><dd className="mt-0.5 text-mute">{a}</dd></div>)}</dl>
       </Fold>
     </>
   );
@@ -183,7 +183,7 @@ export function AllClear({ state }: { state: AppState }) {
   return (
     <section className="card"><div className="px-6 py-12 text-center">
       <span className="mx-auto grid size-11 place-items-center rounded-full bg-paid-soft text-paid"><Check size={22} /></span>
-      <h2 className="mt-3 text-xl font-semibold tracking-tight">Nothing needs your decision</h2>
+      <h2 className="mt-3 text-[17px] font-semibold tracking-tight">Nothing needs your decision</h2>
       <p className="mx-auto mt-1 max-w-[44ch] text-mute">{running ? `The agent is following up on ${plural(running, "invoice")}. Replies that need you appear here.` : "Schedule a follow-up to start."}{state.paused && " The clock is paused."}</p>
       {state.can_simulate && running > 0 && <button className="btn mt-5" onClick={() => openReply()}>Reply as a customer</button>}
     </div></section>

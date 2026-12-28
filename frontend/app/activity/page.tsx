@@ -22,10 +22,10 @@ export default function Activity() {
   const first = data?.at(-1)?.id ?? 0;
   const all = [...(data ?? []), ...older.filter((e) => e.id < first)];
   const filtered = type || actor || customer || no;
-  const select = (label: string, value: string, set: (v: string) => void, options: [string, string][]) => <label><span className="mb-1 block text-[13px] text-mute">{label}</span><select value={value} onChange={(e) => set(e.target.value)} className="field max-w-60">{options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>;
+  const select = (label: string, value: string, set: (v: string) => void, options: [string, string][]) => <label><span className="mb-1 block text-[12px] text-mute">{label}</span><select value={value} onChange={(e) => set(e.target.value)} className="field max-w-60">{options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>;
   return (
     <div className="max-w-[860px] pt-8">
-      <div className="flex items-end justify-between gap-4"><h1 className="text-2xl sm:text-[26px] font-semibold tracking-tight">Activity</h1>
+      <div className="flex items-end justify-between gap-4"><h1 className="text-[20px] sm:text-[21px] font-semibold tracking-tight">Activity</h1>
         <button className="btn min-h-10" aria-expanded={filters} onClick={() => setFilters(!filters)}><ListFilter size={16} />Filter</button></div>
       <div className={cn("rise mt-5 flex-wrap items-end gap-3", filters ? "flex" : "hidden")}>
         {select("Show", type, setType, TYPES)}

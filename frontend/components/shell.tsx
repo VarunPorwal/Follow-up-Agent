@@ -46,7 +46,7 @@ function Workspace({ children }: { children: React.ReactNode }) {
       <ToastProvider>
         <a href="#main" className="btn fixed top-2 left-2 z-[70] -translate-y-16 focus:translate-y-0">Skip to content</a>
         <Header />
-        <div className="lg:pl-60">
+        <div className="lg:pl-56">
           <Notices state={state} unreachable={!!error} />
           <main id="main" className="mx-auto max-w-[1280px] px-4 pb-32 sm:px-6 min-[1400px]:px-8"><motion.div key={path} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, ease: EASE }}>{children}</motion.div></main>
         </div>
@@ -60,9 +60,9 @@ function Workspace({ children }: { children: React.ReactNode }) {
   );
 }
 
-const SIDE = "relative flex min-h-9.5 items-center gap-2.5 rounded-xl px-3 font-medium text-mute transition-colors hover:bg-paper hover:text-ink";
+const SIDE = "relative flex min-h-8.5 items-center gap-2.5 rounded-md px-2.5 font-medium text-mute transition-colors hover:bg-paper hover:text-ink";
 const PAGES = [["/", "Dashboard", "Home", LayoutDashboard], ["/invoices", "All invoices", "Invoices", ReceiptText], ["/activity", "Activity", "Activity", History]] as const;
-const Mark = () => <span className="balance grid size-8 shrink-0 place-items-center rounded-[10px] text-white"><MailCheck size={18} strokeWidth={2.2} /></span>;
+const Mark = () => <span className="balance grid size-7 shrink-0 place-items-center rounded-[7px] text-white"><MailCheck size={16} strokeWidth={2.2} /></span>;
 const Count = ({ n, className }: { n?: number; className?: string }) => (n ? <span className={cn("min-w-5 rounded-full bg-[#c4560a] px-1.5 text-center text-xs leading-5 font-semibold text-white", className)}>{n}</span> : null);
 
 /** A sidebar on wide screens. On small ones, a bar at the top and the pages within thumb reach at the bottom. */
@@ -73,17 +73,17 @@ function Header() {
   const tab = ([href, label, short, Icon]: (typeof PAGES)[number]) => <Link key={href} href={href} aria-label={label} aria-current={active(href)} className="relative flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-mute aria-[current]:text-brand"><Icon size={21} />{short}{href === "/" && <Count n={state?.attention} className="absolute top-1.5 left-1/2 ml-1.5 min-w-4 px-1 text-[10px] leading-4" />}</Link>;
   return (
     <>
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r bg-[#fbfbfd] lg:flex">
-        <div className="px-3.5 pt-5"><Link href="/" className="flex items-center gap-2.5 px-1.5 text-[15px] font-semibold tracking-tight"><Mark />Follow-Up Agent</Link>
-          <button onClick={() => dispatchEvent(new Event("open-palette"))} className="mt-4 flex min-h-10 w-full items-center gap-2.5 rounded-xl border bg-white px-3 text-mute hover:text-ink"><Search size={16} />Search<kbd className="ml-auto font-mono text-[11px]">⌘K</kbd></button></div>
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-56 flex-col border-r bg-[#fbfbfd] lg:flex">
+        <div className="px-3.5 pt-5"><Link href="/" className="flex items-center gap-2.5 px-1.5 text-[14px] font-semibold tracking-tight"><Mark />Follow-Up Agent</Link>
+          <button onClick={() => dispatchEvent(new Event("open-palette"))} className="mt-4 flex min-h-8.5 w-full items-center gap-2.5 rounded-xl border bg-white px-3 text-mute hover:text-ink"><Search size={16} />Search<kbd className="ml-auto font-mono text-[11px]">⌘K</kbd></button></div>
         <div className="min-h-0 flex-1 overflow-y-auto px-3.5 pb-4">
           <nav aria-label="Pages" className="mt-3 space-y-0.5">
-            {[...PAGES, ...(state?.has_evals ? [["/evals", "Accuracy", "Accuracy", ChartColumn] as const] : [])].map(([href, label, , Icon]) => <Link key={href} href={href} aria-current={active(href)} className={cn(SIDE, "group/nav aria-[current]:text-brand-deep")}>{active(href) && <motion.i aria-hidden layoutId="nav" transition={{ type: "spring", stiffness: 420, damping: 34 }} className="absolute inset-0 rounded-xl bg-chasing-soft" />}<Icon size={18} className="relative" /><span className="relative mr-auto">{label}</span>{href === "/" && <Count n={state?.attention} className="relative" />}</Link>)}
+            {[...PAGES, ...(state?.has_evals ? [["/evals", "Accuracy", "Accuracy", ChartColumn] as const] : [])].map(([href, label, , Icon]) => <Link key={href} href={href} aria-current={active(href)} className={cn(SIDE, "group/nav aria-[current]:text-brand-deep")}>{active(href) && <motion.i aria-hidden layoutId="nav" transition={{ type: "spring", stiffness: 420, damping: 34 }} className="absolute inset-0 rounded-xl bg-chasing-soft" />}<Icon size={16} className="relative" /><span className="relative mr-auto">{label}</span>{href === "/" && <Count n={state?.attention} className="relative" />}</Link>)}
           </nav>
           <Tools state={state} />
         </div>
         <div className="flex items-center justify-between border-t px-3.5 py-3">
-          {state && <p className="flex items-center gap-2 px-1.5 text-[13px] text-mute"><i aria-hidden className={cn("size-2 rounded-full", state.worker_alive && !state.sending_paused ? "bg-[#12a870]" : "bg-[#f5820b]")} />{!state.worker_alive ? "Not running" : state.sending_paused ? "Sending paused" : "Running"}</p>}
+          {state && <p className="flex items-center gap-2 px-1.5 text-[12px] text-mute"><i aria-hidden className={cn("size-2 rounded-full", state.worker_alive && !state.sending_paused ? "bg-[#12a870]" : "bg-[#f5820b]")} />{!state.worker_alive ? "Not running" : state.sending_paused ? "Sending paused" : "Running"}</p>}
           <Clock state={state} />
         </div>
       </aside>
@@ -107,8 +107,8 @@ function Tools({ state }: { state?: AppState }) {
   const { done, failed } = useToast();
   if (!state) return null;
   const post = (to: string, body: object, text: string) => async () => { try { await api(to, body); done(text); } catch (e) { failed(e); } };
-  const head = "mt-5 mb-1 px-3 text-[13px] text-mute";
-  const tool = (label: string, Icon: typeof Send, run: () => void, end?: React.ReactNode) => <button onClick={run} className={cn(SIDE, "w-full text-left")}><Icon size={18} /><span className="mr-auto">{label}</span>{end}</button>;
+  const head = "mt-5 mb-1 px-2.5 text-[12px] text-mute";
+  const tool = (label: string, Icon: typeof Send, run: () => void, end?: React.ReactNode) => <button onClick={run} className={cn(SIDE, "w-full text-left")}><Icon size={16} /><span className="mr-auto">{label}</span>{end}</button>;
   return (
     <>
       <h2 className={head}>Follow-ups</h2>
@@ -120,7 +120,7 @@ function Tools({ state }: { state?: AppState }) {
       <h2 className={head}>Controls</h2>
       <div className="space-y-0.5">
         {tool(state.paused ? "Start the clock" : "Pause the clock", state.paused ? Play : Pause, post("clock", { paused: !state.paused }, state.paused ? "Clock running." : "Clock paused."))}
-        <label className={cn(SIDE, "cursor-pointer")}><Gauge size={18} /><span className="sr-only">Clock speed</span>
+        <label className={cn(SIDE, "cursor-pointer")}><Gauge size={16} /><span className="sr-only">Clock speed</span>
           <select value={state.day_seconds} onChange={(e) => void post("clock", { day_seconds: +e.target.value }, "Speed changed.")()} className="-ml-1 min-w-0 flex-1 bg-transparent py-1 font-medium outline-none">{(SPEEDS.some(([s]) => s === state.day_seconds) ? SPEEDS : [[state.day_seconds, `1 day = ${state.day_seconds} s`] as [number, string], ...SPEEDS]).map(([s, l]) => <option key={s} value={s}>{l}</option>)}</select></label>
         {tool(state.sending_paused ? "Turn sending on" : "Pause all sending", state.sending_paused ? Mail : MailX, post("sending", { paused: !state.sending_paused }, state.sending_paused ? "Sending is on again." : "All sending paused."))}
         {state.can_reset && tool("Reset the demo", RotateCcw, () => go({ reset: "1" }))}
@@ -221,7 +221,7 @@ function Palette() {
   const run = (f: () => unknown) => () => { setOpen(false); void f(); };
   const post = (path: string, body: object, text: string) => run(async () => { try { await api(path, body); done(text); } catch (e) { failed(e); } });
   const item = "flex cursor-pointer items-center gap-3 rounded-md px-3 py-2 data-[selected=true]:bg-paper";
-  const group = "[&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:pt-3 [&_[cmdk-group-heading]]:pb-1 [&_[cmdk-group-heading]]:text-[13px] [&_[cmdk-group-heading]]:text-mute";
+  const group = "[&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:pt-3 [&_[cmdk-group-heading]]:pb-1 [&_[cmdk-group-heading]]:text-[12px] [&_[cmdk-group-heading]]:text-mute";
   return (
     <Dialog.Root open={open} onOpenChange={setOpen}>
       <Dialog.Portal>
@@ -229,7 +229,7 @@ function Palette() {
         <Dialog.Content aria-describedby={undefined} className="rise fixed inset-x-4 top-[12vh] z-[61] mx-auto max-w-xl overflow-hidden overlay rounded-lg outline-none">
           <Dialog.Title className="sr-only">Search and commands</Dialog.Title>
           <Command loop>
-            <Command.Input placeholder="Find an invoice or customer, or type a command" className="w-full border-b px-4 py-3.5 text-base outline-none placeholder:text-mute" />
+            <Command.Input placeholder="Find an invoice or customer, or type a command" className="w-full border-b px-4 py-3.5 text-[14px] outline-none placeholder:text-mute" />
             <Command.List className="max-h-[56vh] overflow-y-auto p-1.5">
               <Command.Empty className="px-3 py-8 text-center text-mute">Nothing matches that.</Command.Empty>
               <Command.Group heading="Commands" className={group}>
@@ -246,7 +246,7 @@ function Palette() {
               <Command.Group heading="Invoices" className={group}>
                 {invoices?.map((i) => (
                   <Command.Item key={i.invoice_no} value={`${i.invoice_no} ${i.customer} ${i.contact_name}`} className={item} onSelect={run(() => openInvoice(i.invoice_no))}>
-                    <span className="w-16 font-mono text-[13px]">{i.invoice_no}</span><span className="flex-1 truncate">{i.customer}</span><span className="text-mute">{rs(i.balance)}</span><StatusChip status={i.status} />
+                    <span className="w-16 font-mono text-[12px]">{i.invoice_no}</span><span className="flex-1 truncate">{i.customer}</span><span className="text-mute">{rs(i.balance)}</span><StatusChip status={i.status} />
                   </Command.Item>
                 ))}
               </Command.Group>

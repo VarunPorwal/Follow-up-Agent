@@ -54,7 +54,7 @@ export function CaseActions({ c, onDone, extra, first = null }: { c: CaseDetail;
   const choice = (a: Action, i: number) => (
     <button key={a.id} disabled={busy} onClick={() => choose(a)} aria-expanded={a.needs ? openId === a.id : undefined}
       className={cn("flex flex-col rounded-md border px-4 py-3 text-left transition-colors disabled:opacity-60", i === 0 ? "border-brand bg-brand text-white hover:bg-brand-deep" : "bg-white hover:bg-paper", openId === a.id && i > 0 && "border-brand")}>
-      <span className="block font-semibold">{a.label}</span><span className={cn("block text-[13px]", i === 0 ? "text-white/85" : "text-mute")}>{a.effect}</span>
+      <span className="block font-semibold">{a.label}</span><span className={cn("block text-[12px]", i === 0 ? "text-white/85" : "text-mute")}>{a.effect}</span>
     </button>
   );
   const form = (from: number, to: number) => { const a = c.actions.slice(from, to).find((x) => x.id === openId); return a && <div className="rise mt-2.5 rounded-md border bg-paper p-4"><Form a={a} c={c} busy={busy} submit={(x) => run(a, x)} /></div>; };
@@ -87,7 +87,7 @@ function Form({ a, c, busy, submit }: { a: Action; c: CaseDetail; busy: boolean;
 }
 type P = { busy: boolean; submit: (extra: object) => void };
 const onSubmit = (f: () => void) => (e: React.FormEvent) => { e.preventDefault(); f(); };
-const L = ({ label, hint, children }: { label: string; hint?: string; children: (id: string) => React.ReactNode }) => { const id = useId(); return <div className="min-w-0"><label htmlFor={id} className="mb-1 block text-[13px] font-medium">{label}</label>{children(id)}{hint && <p className="mt-1 text-[13px] text-mute">{hint}</p>}</div>; };
+const L = ({ label, hint, children }: { label: string; hint?: string; children: (id: string) => React.ReactNode }) => { const id = useId(); return <div className="min-w-0"><label htmlFor={id} className="mb-1 block text-[12px] font-medium">{label}</label>{children(id)}{hint && <p className="mt-1 text-[12px] text-mute">{hint}</p>}</div>; };
 
 export function NoteForm({ busy, submit, label = "Close invoice", field = "Why is it being closed?" }: P & { label?: string; field?: string }) {
   const [note, set] = useState("");
@@ -160,24 +160,24 @@ export function CorrectReading({ invoice, messageId, onDone }: { invoice: Invoic
       setOpen(false); setIntent(""); onDone();
     } catch (e) { failed(e); } finally { setBusy(false); }
   }
-  if (!open) return <button onClick={() => setOpen(true)} className="link text-[13px]">The agent read this wrong</button>;
+  if (!open) return <button onClick={() => setOpen(true)} className="link text-[12px]">The agent read this wrong</button>;
   return (
     <div className="rise rounded-lg border bg-card p-3.5">
       <fieldset><legend className="mb-2 font-semibold">What does the reply mean?</legend>
         <div className="grid gap-2 sm:grid-cols-2">{CHOICES.map(([v, label, effect]) => (
           <label key={v} className={cn("cursor-pointer rounded-md border px-3 py-2 has-focus-visible:outline-2 has-focus-visible:outline-brand", intent === v ? "border-brand bg-[#f3f4f9]" : "hover:bg-paper")}>
-            <input type="radio" name={name} value={v} checked={intent === v} onChange={() => setIntent(v)} className="sr-only" /><span className="block font-medium">{label}</span><span className="text-[13px] text-mute">{effect}</span>
+            <input type="radio" name={name} value={v} checked={intent === v} onChange={() => setIntent(v)} className="sr-only" /><span className="block font-medium">{label}</span><span className="text-[12px] text-mute">{effect}</span>
           </label>))}</div>
       </fieldset>
       {intent && (
         <div className="mt-3 space-y-3">
-          <label className="flex flex-wrap items-center gap-2 text-[13px]"><span className="font-medium">Remember this</span>
+          <label className="flex flex-wrap items-center gap-2 text-[12px]"><span className="font-medium">Remember this</span>
             <select value={scope} onChange={(e) => setScope(e.target.value)} className="field"><option value="once">Just this once</option><option value="customer">Always for {invoice.customer}</option><option value="everyone">For everyone, after the evaluation passes</option></select>
           </label>
           {intent === "PROMISE" ? <PromiseForm invoice={invoice} busy={busy} submit={submit} label="Apply this reading" /> : <button disabled={busy} onClick={() => submit()} className="btn btn-primary">Apply this reading</button>}
         </div>
       )}
-      <button onClick={() => setOpen(false)} className="link mt-3 block text-[13px]">Cancel</button>
+      <button onClick={() => setOpen(false)} className="link mt-3 block text-[12px]">Cancel</button>
     </div>
   );
 }

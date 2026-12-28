@@ -16,5 +16,5 @@ export const WITH_PERSON: Status[] = ["DISPUTED", "AWAITING_CONFIRMATION", "ON_H
 
 export function StatusChip({ status, className }: { status: Status; className?: string }) {
   const s = STATUS[status];
-  return <span className={cn("inline-flex items-center rounded-full px-2.5 py-0.5 text-[13px] font-medium whitespace-nowrap transition-colors duration-500", s.cls, className)}>{s.label}</span>;
+  return <span className={cn("inline-flex items-center rounded-full px-2.5 py-0.5 text-[12px] font-medium whitespace-nowrap transition-colors duration-500", s.cls, className)}>{s.label}</span>;
 }

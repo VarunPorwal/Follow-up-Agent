@@ -12,7 +12,6 @@ import { usePanel } from "./shell";
 import { WITH_PERSON } from "./status";
 
 const sum = (list: InvoiceRow[], f: (i: InvoiceRow) => number = (i) => i.balance) => list.reduce((s, i) => s + f(i), 0);
-const pct = (v: number, of: number) => (v > 0 && v / of < 0.01 ? "<1" : Math.round((v / of) * 100)) + "%";
 
 /** What is owed and who has the next move. The bar and the figures under it are one chart. */
 export function Numbers({ state, invoices }: { state: AppState; invoices: InvoiceRow[] }) {
@@ -20,22 +19,44 @@ export function Numbers({ state, invoices }: { state: AppState; invoices: Invoic
   const yours = of(...WITH_PERSON), agents = of("CHASING", "PROMISED"), idle = of("NOT_STARTED");
   const collected = sum(invoices, (i) => i.received), paid = invoices.filter((i) => i.received > 0).length;
   const parts = [
-    { name: "Needs you", v: sum(yours), note: yours.length ? plural(yours.length, "invoice") : "Nothing waiting", c: "#ffb14a" }, { name: "With the agent", v: sum(agents), note: `${state.counts.CHASING} chasing, ${state.counts.PROMISED} promised`, c: "#7f97ff" },
-    { name: "Collected", v: collected, note: paid ? plural(paid, "invoice") : "Nothing confirmed yet", c: "#3fd39a" }, { name: "Not started", v: sum(idle), note: plural(idle.length, "invoice"), c: "#4a5178" },
+    { name: "Needs you", v: sum(yours), note: yours.length ? plural(yours.length, "invoice") : "Nothing waiting", c: "#e0730a" }, { name: "With the agent", v: sum(agents), note: `${state.counts.CHASING} chasing, ${state.counts.PROMISED} promised`, c: "#3a5af0" },
+    { name: "Collected", v: collected, note: paid ? plural(paid, "invoice") : "Nothing confirmed yet", c: "#0f9a66" }, { name: "Not started", v: sum(idle), note: plural(idle.length, "invoice"), c: "#cdd1de" },
   ];
   const all = parts.reduce((s, p) => s + p.v, 0) || 1;
   return (
-    <Reveal>
-      <section aria-label="Outstanding" className="on-dark panel grid gap-x-12 px-5 py-5 sm:px-7 min-[1180px]:grid-cols-[auto_minmax(0,1fr)] min-[1180px]:items-center">
-        <div><p className="text-white/70">Outstanding</p>
-        <p className="mt-0.5 text-[34px] leading-tight font-semibold tracking-[-.03em] sm:text-[44px]"><Rolling value={state.outstanding} format={rs} /></p></div>
-        <div className="mt-4 min-[1180px]:mt-0"><div aria-hidden className="flex h-2.5 gap-[3px]">{parts.filter((p) => p.v > 0).map((p) => <motion.i key={p.name} initial={{ flexGrow: 0 }} animate={{ flexGrow: p.v / all }} transition={{ duration: 0.8, ease: EASE }} className="min-w-1.5 basis-0 rounded-[4px]" style={{ background: p.c }} />)}</div>
-        <dl className="mt-3.5 grid grid-cols-2 gap-x-5 gap-y-4 sm:grid-cols-4">{parts.map((p) => (
-          <div key={p.name}><dt className="flex items-center gap-2 text-[13px] text-white/70"><i aria-hidden className="size-2 rounded-[3px]" style={{ background: p.c }} />{p.name}<span>{pct(p.v, all)}</span></dt>
-            <dd className="mt-0.5 text-[17px] font-semibold tracking-tight sm:text-xl"><Rolling value={p.v} format={rs} /></dd><dd className="text-[13px] text-white/70 max-sm:hidden">{p.note}</dd></div>
-        ))}</dl></div>
+    <Reveal className="grid gap-4 min-[1180px]:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
+      <section aria-label="Outstanding" className="card flex flex-col px-5 py-4">
+        <p className="text-mute">Outstanding</p>
+        <p className="text-[28px] leading-tight font-semibold tracking-[-.025em] sm:text-[32px]"><Rolling value={state.outstanding} format={rs} /></p>
+        <div aria-hidden className="mt-4 flex h-2 gap-[2px]">{parts.filter((p) => p.v > 0).map((p) => <motion.i key={p.name} initial={{ flexGrow: 0 }} animate={{ flexGrow: p.v / all }} transition={{ duration: 0.8, ease: EASE }} className="min-w-1.5 basis-0 rounded-[2px]" style={{ background: p.c }} />)}</div>
+        <dl className="mt-3 grid grid-cols-2 gap-x-5 gap-y-3 sm:grid-cols-4">{parts.map((p) => (
+          <div key={p.name}><dt className="flex items-center gap-1.5 text-[12px] whitespace-nowrap text-mute"><i aria-hidden className="size-2 rounded-[2px]" style={{ background: p.c }} />{p.name}</dt>
+            <dd className="mt-0.5 text-[15px] font-medium tracking-tight"><Rolling value={p.v} format={rs} /></dd><dd className="text-[12px] text-mute max-sm:hidden">{p.note}</dd></div>
+        ))}</dl>
       </section>
+      <Ageing invoices={invoices} />
     </Reveal>
+  );
+}
+
+const AGES: [string, number, number][] = [["1–15", 0, 15], ["16–30", 16, 30], ["31–45", 31, 45], ["46–60", 46, 60], ["Over 60", 61, 9999]];
+const short = (n: number) => (n >= 1e5 ? `${(n / 1e5).toFixed(1)} L` : n >= 1000 ? `${Math.round(n / 1000)}k` : String(n));
+
+/** How late the unpaid money is. Darker is later. */
+function Ageing({ invoices }: { invoices: InvoiceRow[] }) {
+  const open = invoices.filter((i) => i.balance > 0 && i.status !== "PAID" && i.status !== "CLOSED");
+  const bars = AGES.map(([name, a, b]) => { const list = open.filter((i) => i.days_overdue >= a && i.days_overdue <= b); return { name, n: list.length, v: sum(list) }; });
+  const top = Math.max(1, ...bars.map((b) => b.v)), late = open.length ? Math.round(open.reduce((s, i) => s + i.days_overdue, 0) / open.length) : 0;
+  const [at, setAt] = useState<number | null>(null), seen = at === null ? null : bars[at];
+  return (
+    <section aria-labelledby="age-h" className="card flex flex-col px-5 py-4">
+      <div className="flex items-baseline justify-between gap-3"><h2 id="age-h" className="text-mute">Days overdue</h2><p aria-live="polite" className="text-[12px] text-mute">{seen ? `${plural(seen.n, "invoice")}, ${rs(seen.v)}` : `${late} on average`}</p></div>
+      <ul className="mt-2 grid min-h-28 flex-1 grid-cols-5 gap-2.5" onPointerLeave={() => setAt(null)}>{bars.map((b, k) => (
+        <li key={b.name} className="grid"><button type="button" aria-label={`${b.name} days overdue: ${plural(b.n, "invoice")}, ${rs(b.v)}`} onPointerEnter={() => setAt(k)} onFocus={() => setAt(k)} onBlur={() => setAt(null)} onClick={() => setAt(k)} className="flex h-full flex-col text-[12px]">
+          <span className="flex w-full flex-1 flex-col items-center justify-end border-b"><span className={cn("mb-1 whitespace-nowrap", b.v ? "text-ink" : "text-mute")}>{b.v ? short(b.v) : "0"}</span>{b.v > 0 && <motion.i aria-hidden initial={{ height: 0 }} animate={{ height: Math.max(3, (b.v / top) * 62) }} transition={{ duration: 0.6, delay: k * 0.04, ease: EASE }} className="block w-full max-w-10 rounded-t-[4px] transition-opacity" style={{ background: ["#a9b7f5", "#7f94f3", "#5872ee", "#2b48d8", "#1e339f"][k], opacity: at === null || at === k ? 1 : 0.45 }} />}</span>
+          <span className="mt-1 w-full text-center whitespace-nowrap text-mute">{b.name}</span></button></li>
+      ))}</ul>
+    </section>
   );
 }
 
@@ -52,7 +73,7 @@ export function Live({ state }: { state: AppState }) {
       {!data?.length ? <p className="px-4 pt-1 pb-4 text-mute">{data ? "What the agent does appears here." : "Loading"}</p> : (
         <ul className="pb-1.5"><AnimatePresence initial={false}>{data.map((e) => { const [Icon, tone] = DID[e.type] ?? [Send, "text-mute"]; return (
           <motion.li key={e.id} layout initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} transition={{ duration: 0.35, ease: EASE }} className="overflow-hidden">
-            <button onClick={() => e.invoice_no && openInvoice(e.invoice_no)} className="grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-baseline gap-x-2.5 px-4 py-2 text-left hover:bg-paper"><Icon size={15} className={cn("translate-y-0.5 self-start", tone)} /><span className="min-w-0"><span className="block truncate font-medium">{e.customer ?? "Inbox"}</span><span className="line-clamp-2 text-[13px] leading-snug text-mute">{e.reason}</span></span><time className="text-[12px] text-mute">{shortDay(e.sim_time)}</time></button>
+            <button onClick={() => e.invoice_no && openInvoice(e.invoice_no)} className="grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-baseline gap-x-2.5 px-4 py-2 text-left hover:bg-paper"><Icon size={15} className={cn("translate-y-0.5 self-start", tone)} /><span className="min-w-0"><span className="block truncate font-medium">{e.customer ?? "Inbox"}</span><span className="line-clamp-2 text-[12px] leading-snug text-mute">{e.reason}</span></span><time className="text-[12px] text-mute">{shortDay(e.sim_time)}</time></button>
           </motion.li>); })}</AnimatePresence></ul>
       )}
     </section>
@@ -64,11 +85,11 @@ export function PageHead({ title, state }: { title: string; state: AppState }) {
   const now = useSimNow(1000);
   return (
     <div className="mb-4 flex flex-wrap items-end justify-between gap-x-6 gap-y-3 sm:mb-5">
-      <div><p className="min-h-5 text-mute">{now > 0 && longDay(now)}</p><h1 className="text-[22px] leading-tight font-semibold tracking-tight sm:text-[27px]">{title}</h1></div>
+      <div><p className="min-h-5 text-mute">{now > 0 && longDay(now)}</p><h1 className="text-[19px] leading-tight font-semibold tracking-tight sm:text-[21px]">{title}</h1></div>
       <div className="flex gap-2 max-sm:w-full max-sm:[&>*]:flex-1">
-        {state.can_simulate && <button onClick={() => openReply()} className="btn min-h-10"><MessageSquareReply size={16} />Test a reply</button>}
-        <button onClick={() => go({ start: "1" })} className="btn min-h-10 xl:hidden"><Send size={16} />Bulk start</button>
-        <button onClick={showScheduler} className="btn btn-primary min-h-10 max-lg:hidden"><CalendarPlus size={16} />Schedule</button>
+        {state.can_simulate && <button onClick={() => openReply()} className="btn"><MessageSquareReply size={16} />Test a reply</button>}
+        <button onClick={() => go({ start: "1" })} className="btn xl:hidden"><Send size={16} />Bulk start</button>
+        <button onClick={showScheduler} className="btn btn-primary max-lg:hidden"><CalendarPlus size={16} />Schedule</button>
       </div>
     </div>
   );
@@ -95,7 +116,7 @@ export function Ahead({ invoices }: { invoices: InvoiceRow[] }) {
   return (
     <section aria-labelledby="ahead-h" className="card p-4">
       <h2 id="ahead-h" className="font-semibold">Next two weeks</h2>
-      <p aria-live="polite" className="min-h-5 truncate text-[13px] text-mute">{seen ? <><b className="font-semibold text-ink">{shortDay(seen.day)}</b>: {words(seen)}{seen.money > 0 && `, ${rs(seen.money)}`}</> : words(total)}</p>
+      <p aria-live="polite" className="min-h-5 truncate text-[12px] text-mute">{seen ? <><b className="font-semibold text-ink">{shortDay(seen.day)}</b>: {words(seen)}{seen.money > 0 && `, ${rs(seen.money)}`}</> : words(total)}</p>
       <ul className="mt-3 grid h-28 gap-[3px] border-b" style={{ gridTemplateColumns: `repeat(${SPAN}, minmax(0, 1fr))` }} onPointerLeave={() => setAt(null)}>
         {days.map((d, k) => (
           <li key={d.day} className="grid">
@@ -106,7 +127,7 @@ export function Ahead({ invoices }: { invoices: InvoiceRow[] }) {
         ))}
       </ul>
       <div aria-hidden className="mt-1 flex justify-between text-[12px] text-mute"><span>Today</span><span>{shortDay(days[7].day)}</span><span>{shortDay(days[SPAN - 1].day)}</span></div>
-      <ul className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-mute">{KINDS.map(([k, n, c]) => <li key={k} className="flex items-center gap-1.5"><i aria-hidden className="size-2.5 rounded-[3px]" style={{ background: c }} />{n}</li>)}</ul>
+      <ul className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-mute">{KINDS.map(([k, n, c]) => <li key={k} className="flex items-center gap-1.5"><i aria-hidden className="size-2.5 rounded-[3px]" style={{ background: c }} />{n}</li>)}</ul>
     </section>
   );
 }
